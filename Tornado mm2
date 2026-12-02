@@ -1,6 +1,6 @@
 
 -- TORNADO HUB | MM2 ROLE ESP
--- Mobile Edition for Delta
+-- MOBILE BLACK & WHITE EDITION
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,12 +13,6 @@ local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 local oldGui = PlayerGui:FindFirstChild("TornadoHub")
 if oldGui then
     oldGui:Destroy()
-end
-
-for _, obj in ipairs(workspace:GetChildren()) do
-    if obj.Name == "TornadoRoleESP" then
-        obj:Destroy()
-    end
 end
 
 -- SETTINGS
@@ -34,7 +28,7 @@ local COLORS = {
     Murderer = Color3.fromRGB(255, 45, 45),
     Sheriff = Color3.fromRGB(40, 130, 255),
     Innocent = Color3.fromRGB(40, 255, 100),
-    Unknown = Color3.fromRGB(160, 160, 160)
+    Unknown = Color3.fromRGB(40, 255, 100)
 }
 
 -- GUI
@@ -65,7 +59,7 @@ Stroke.Parent = Main
 local Header = Instance.new("TextButton")
 Header.Size = UDim2.new(1, 0, 0, 38)
 Header.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
-Header.Text = "TORNADO HUB  |  MM2"
+Header.Text = "TORNADO HUB | MM2"
 Header.TextColor3 = Color3.new(1, 1, 1)
 Header.TextSize = 15
 Header.Font = Enum.Font.GothamBold
@@ -198,7 +192,6 @@ local function getRole(player)
         end
     end
 
-    -- Fallback if role data is not available
     local backpack = player:FindFirstChild("Backpack")
     local character = player.Character
 
