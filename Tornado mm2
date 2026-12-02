@@ -1,10 +1,12 @@
 
--- TORNADO HUB | MM2 ROLE ESP
--- MOBILE BLACK & WHITE EDITION
+-- TORNADO HUB | MM2
+-- STORM & FOG EDITION
+-- Delta Mobile
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -40,89 +42,229 @@ Gui.Parent = PlayerGui
 
 local Main = Instance.new("Frame")
 Main.Name = "Main"
-Main.Size = UDim2.new(0, 285, 0, 205)
-Main.Position = UDim2.new(0.5, -142, 0.5, -100)
-Main.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+Main.Size = UDim2.new(0, 285, 0, 235)
+Main.Position = UDim2.new(0.5, -142, 0.5, -117)
+Main.BackgroundColor3 = Color3.fromRGB(12, 14, 18)
 Main.BorderSizePixel = 0
 Main.Active = true
+Main.ClipsDescendants = true
 Main.Parent = Gui
 
-local Corner = Instance.new("UICorner")
-Corner.CornerRadius = UDim.new(0, 10)
-Corner.Parent = Main
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 13)
+MainCorner.Parent = Main
 
-local Stroke = Instance.new("UIStroke")
-Stroke.Color = Color3.fromRGB(90, 90, 90)
-Stroke.Thickness = 1.5
-Stroke.Parent = Main
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.fromRGB(105, 115, 125)
+MainStroke.Thickness = 1.5
+MainStroke.Transparency = 0.15
+MainStroke.Parent = Main
 
+-- BACKGROUND ATMOSPHERE
+local Background = Instance.new("Frame")
+Background.Size = UDim2.new(1, 0, 1, 0)
+Background.BackgroundColor3 = Color3.fromRGB(17, 21, 27)
+Background.BorderSizePixel = 0
+Background.ZIndex = 1
+Background.Parent = Main
+
+local BackgroundCorner = Instance.new("UICorner")
+BackgroundCorner.CornerRadius = UDim.new(0, 13)
+BackgroundCorner.Parent = Background
+
+local BackgroundGradient = Instance.new("UIGradient")
+BackgroundGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(28, 34, 43)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(12, 15, 20)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(30, 34, 40))
+})
+BackgroundGradient.Rotation = 35
+BackgroundGradient.Parent = Background
+
+-- FOG LAYERS
+local function createFog(y, transparency, duration)
+    local fog = Instance.new("Frame")
+    fog.Size = UDim2.new(1.5, 0, 0, 48)
+    fog.Position = UDim2.new(-0.5, 0, 0, y)
+    fog.BackgroundColor3 = Color3.fromRGB(185, 195, 205)
+    fog.BackgroundTransparency = transparency
+    fog.BorderSizePixel = 0
+    fog.ZIndex = 1
+    fog.Parent = Background
+
+    local gradient = Instance.new("UIGradient")
+    gradient.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.3, 0.82),
+        NumberSequenceKeypoint.new(0.5, 0.55),
+        NumberSequenceKeypoint.new(0.8, 0.85),
+        NumberSequenceKeypoint.new(1, 1)
+    })
+    gradient.Parent = fog
+
+    local tween = TweenService:Create(
+        fog,
+        TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+        {Position = UDim2.new(0, 0, 0, y + 22)}
+    )
+    tween:Play()
+
+    return fog
+end
+
+createFog(65, 0.55, 5)
+createFog(125, 0.68, 7)
+createFog(185, 0.72, 6)
+
+-- TORNADO SYMBOL
+local TornadoIcon = Instance.new("Frame")
+TornadoIcon.Size = UDim2.new(0, 48, 0, 48)
+TornadoIcon.Position = UDim2.new(1, -55, 0, 48)
+TornadoIcon.BackgroundTransparency = 1
+TornadoIcon.ZIndex = 2
+TornadoIcon.Parent = Main
+
+local Rings = {}
+
+for i = 1, 4 do
+    local ring = Instance.new("Frame")
+    ring.Size = UDim2.new(0, 12 + i * 8, 0, 12 + i * 5)
+    ring.Position = UDim2.new(0.5, -(6 + i * 4), 0.5, -(6 + i * 2.5))
+    ring.BackgroundTransparency = 1
+    ring.Rotation = i * 30
+    ring.ZIndex = 2
+    ring.Parent = TornadoIcon
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(1, 0)
+    corner.Parent = ring
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(175, 190, 205)
+    stroke.Thickness = 1.3
+    stroke.Transparency = 0.15 + i * 0.13
+    stroke.Parent = ring
+
+    table.insert(Rings, ring)
+
+    TweenService:Create(
+        ring,
+        TweenInfo.new(3 + i, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1),
+        {Rotation = ring.Rotation + 360}
+    ):Play()
+end
+
+-- HEADER
 local Header = Instance.new("TextButton")
-Header.Size = UDim2.new(1, 0, 0, 38)
-Header.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
-Header.Text = "TORNADO HUB | MM2"
-Header.TextColor3 = Color3.new(1, 1, 1)
-Header.TextSize = 15
+Header.Size = UDim2.new(1, 0, 0, 42)
+Header.BackgroundColor3 = Color3.fromRGB(24, 29, 36)
+Header.BackgroundTransparency = 0.1
+Header.Text = "  TORNADO HUB"
+Header.TextColor3 = Color3.fromRGB(230, 235, 240)
+Header.TextSize = 16
+Header.TextXAlignment = Enum.TextXAlignment.Left
 Header.Font = Enum.Font.GothamBold
+Header.ZIndex = 4
 Header.Parent = Main
 
 local HeaderCorner = Instance.new("UICorner")
-HeaderCorner.CornerRadius = UDim.new(0, 10)
+HeaderCorner.CornerRadius = UDim.new(0, 12)
 HeaderCorner.Parent = Header
 
+local Subtitle = Instance.new("TextLabel")
+Subtitle.Size = UDim2.new(0, 130, 0, 16)
+Subtitle.Position = UDim2.new(0, 13, 0, 25)
+Subtitle.BackgroundTransparency = 1
+Subtitle.Text = "STORM EDITION  /  MM2"
+Subtitle.TextColor3 = Color3.fromRGB(135, 150, 165)
+Subtitle.TextSize = 9
+Subtitle.TextXAlignment = Enum.TextXAlignment.Left
+Subtitle.Font = Enum.Font.Gotham
+Subtitle.ZIndex = 5
+Subtitle.Parent = Main
+
 local Collapse = Instance.new("TextButton")
-Collapse.Size = UDim2.new(0, 35, 0, 30)
-Collapse.Position = UDim2.new(1, -38, 0, 4)
-Collapse.BackgroundColor3 = Color3.fromRGB(65, 65, 65)
+Collapse.Size = UDim2.new(0, 30, 0, 28)
+Collapse.Position = UDim2.new(1, -38, 0, 7)
+Collapse.BackgroundColor3 = Color3.fromRGB(58, 66, 76)
 Collapse.Text = "-"
 Collapse.TextColor3 = Color3.new(1, 1, 1)
-Collapse.TextSize = 20
+Collapse.TextSize = 19
 Collapse.Font = Enum.Font.GothamBold
-Collapse.Parent = Header
+Collapse.ZIndex = 6
+Collapse.Parent = Main
 
+local CollapseCorner = Instance.new("UICorner")
+CollapseCorner.CornerRadius = UDim.new(0, 7)
+CollapseCorner.Parent = Collapse
+
+-- BUTTON CREATOR
 local function createButton(text, position)
     local button = Instance.new("TextButton")
-    button.Size = UDim2.new(0, 255, 0, 34)
+    button.Size = UDim2.new(0, 255, 0, 36)
     button.Position = position
-    button.BackgroundColor3 = Color3.fromRGB(43, 43, 43)
-    button.TextColor3 = Color3.new(1, 1, 1)
+    button.BackgroundColor3 = Color3.fromRGB(34, 41, 50)
+    button.BackgroundTransparency = 0.12
+    button.TextColor3 = Color3.fromRGB(225, 230, 235)
     button.TextSize = 13
-    button.Font = Enum.Font.Gotham
+    button.Font = Enum.Font.GothamBold
     button.Text = text
+    button.ZIndex = 4
     button.Parent = Main
 
     local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 7)
+    corner.CornerRadius = UDim.new(0, 8)
     corner.Parent = button
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(100, 115, 130)
+    stroke.Transparency = 0.55
+    stroke.Thickness = 1
+    stroke.Parent = button
+
+    button.MouseEnter:Connect(function()
+        TweenService:Create(button, TweenInfo.new(0.2), {
+            BackgroundColor3 = Color3.fromRGB(58, 69, 82)
+        }):Play()
+    end)
+
+    button.MouseLeave:Connect(function()
+        TweenService:Create(button, TweenInfo.new(0.2), {
+            BackgroundColor3 = Color3.fromRGB(34, 41, 50)
+        }):Play()
+    end)
 
     return button
 end
 
 local ESPButton = createButton(
     "ROLE ESP: ON",
-    UDim2.new(0, 15, 0, 50)
+    UDim2.new(0, 15, 0, 55)
 )
 
 local FillButton = createButton(
     "FILL: ON",
-    UDim2.new(0, 15, 0, 92)
+    UDim2.new(0, 15, 0, 99)
 )
 
 local OutlineButton = createButton(
     "OUTLINE: ON",
-    UDim2.new(0, 15, 0, 134)
+    UDim2.new(0, 15, 0, 143)
 )
 
+-- STATUS
 local Status = Instance.new("TextLabel")
-Status.Size = UDim2.new(1, -20, 0, 22)
-Status.Position = UDim2.new(0, 10, 0, 176)
+Status.Size = UDim2.new(1, -20, 0, 24)
+Status.Position = UDim2.new(0, 10, 0, 193)
 Status.BackgroundTransparency = 1
-Status.Text = "Waiting for role data..."
-Status.TextColor3 = Color3.fromRGB(190, 190, 190)
-Status.TextSize = 11
-Status.Font = Enum.Font.Gotham
+Status.Text = "TORNADO SYSTEM READY"
+Status.TextColor3 = Color3.fromRGB(160, 180, 195)
+Status.TextSize = 10
+Status.Font = Enum.Font.GothamBold
+Status.ZIndex = 4
 Status.Parent = Main
 
--- MOBILE DRAG
+-- DRAGGING
 local dragging = false
 local dragStart
 local startPosition
@@ -163,6 +305,7 @@ UserInputService.InputChanged:Connect(function(input)
     end
 end)
 
+-- COLLAPSE
 Collapse.MouseButton1Click:Connect(function()
     MenuOpen = not MenuOpen
 
@@ -170,10 +313,12 @@ Collapse.MouseButton1Click:Connect(function()
     FillButton.Visible = MenuOpen
     OutlineButton.Visible = MenuOpen
     Status.Visible = MenuOpen
+    TornadoIcon.Visible = MenuOpen
+    Subtitle.Visible = MenuOpen
 
     Main.Size = MenuOpen
-        and UDim2.new(0, 285, 0, 205)
-        or UDim2.new(0, 285, 0, 38)
+        and UDim2.new(0, 285, 0, 235)
+        or UDim2.new(0, 285, 0, 42)
 
     Collapse.Text = MenuOpen and "-" or "+"
 end)
@@ -214,7 +359,7 @@ local function getRole(player)
     return "Unknown"
 end
 
--- ESP UPDATE
+-- ESP
 local function updatePlayer(player)
     if player == LocalPlayer then
         return
@@ -296,35 +441,35 @@ for _, player in ipairs(Players:GetPlayers()) do
     end)
 end
 
--- YARHM ROLE DATA EVENT
+-- ROLE DATA EVENT
 task.spawn(function()
     local remotes = ReplicatedStorage:WaitForChild("Remotes", 15)
     if not remotes then
-        Status.Text = "Role remote not found"
+        Status.Text = "ROLE REMOTE NOT FOUND"
         return
     end
 
     local gameplay = remotes:WaitForChild("Gameplay", 15)
     if not gameplay then
-        Status.Text = "Gameplay remote not found"
+        Status.Text = "GAMEPLAY REMOTE NOT FOUND"
         return
     end
 
     local roleEvent = gameplay:WaitForChild("PlayerDataChanged", 15)
     if not roleEvent then
-        Status.Text = "PlayerDataChanged not found"
+        Status.Text = "ROLE EVENT NOT FOUND"
         return
     end
 
     roleEvent.OnClientEvent:Connect(function(data)
         if type(data) == "table" then
             PlayerData = data
-            Status.Text = "Role data received"
+            Status.Text = "STORM DATA RECEIVED"
             updateAll()
         end
     end)
 
-    Status.Text = "Waiting for role data..."
+    Status.Text = "WAITING FOR ROLE DATA..."
 end)
 
 -- PERIODIC UPDATE
@@ -335,4 +480,4 @@ task.spawn(function()
     end
 end)
 
-Status.Text = "TORNADO HUB loaded"
+Status.Text = "TORNADO SYSTEM READY"
