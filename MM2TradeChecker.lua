@@ -1,354 +1,170 @@
 
 -- DUDOXA MM2 TRADE CHECKER
--- AUTO SCAN V2 | MOBILE B&W
+-- MOBILE BLACK & WHITE
+-- ROUND D BUTTON + MINIMIZE
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
-local HttpService = game:GetService("HttpService")
-
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
 local old = playerGui:FindFirstChild("MM2TradeChecker")
 if old then old:Destroy() end
 
-local function make(class, props, parent)
-    local obj = Instance.new(class)
-    for k,v in pairs(props) do obj[k] = v end
-    obj.Parent = parent
-    return obj
+local gui = Instance.new("ScreenGui")
+gui.Name = "MM2TradeChecker"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 999999
+gui.Parent = playerGui
+
+local function corner(obj, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius)
+    c.Parent = obj
 end
 
-local gui = make("ScreenGui", {
-    Name = "MM2TradeChecker",
-    ResetOnSpawn = false,
-    DisplayOrder = 999999
-}, playerGui)
+local function stroke(obj, thickness)
+    local s = Instance.new("UIStroke")
+    s.Color = Color3.fromRGB(255,255,255)
+    s.Thickness = thickness or 1
+    s.Parent = obj
+end
 
-local main = make("Frame", {
-    Size = UDim2.fromOffset(310,365),
-    Position = UDim2.new(0.5,-155,0.5,-182),
-    BackgroundColor3 = Color3.fromRGB(10,10,10),
-    BorderColor3 = Color3.new(1,1,1)
-},gui)
+-- MAIN WINDOW
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 285, 0, 245)
+main.Position = UDim2.new(0.5, -142, 0.5, -122)
+main.BackgroundColor3 = Color3.fromRGB(12,12,12)
+main.BorderSizePixel = 0
+main.Parent = gui
+corner(main, 12)
+stroke(main, 1.5)
 
-local title = make("TextLabel", {
-    Size = UDim2.new(1,0,0,36),
-    BackgroundColor3 = Color3.fromRGB(25,25,25),
-    Text = "DUDOXA | MM2 TRADE",
-    TextColor3 = Color3.new(1,1,1),
-    TextSize = 13,
-    Font = Enum.Font.GothamBold
-},main)
+-- TITLE BAR
+local top = Instance.new("Frame")
+top.Size = UDim2.new(1,0,0,38)
+top.BackgroundColor3 = Color3.fromRGB(25,25,25)
+top.BorderSizePixel = 0
+top.Parent = main
+corner(top, 10)
 
-local keyBox = make("TextBox", {
-    Position = UDim2.fromOffset(10,45),
-    Size = UDim2.new(1,-20,0,34),
-    BackgroundColor3 = Color3.fromRGB(35,35,35),
-    TextColor3 = Color3.new(1,1,1),
-    PlaceholderText = "RBLXValue API key",
-    Text = "",
-    TextSize = 12,
-    ClearTextOnFocus = false
-},main)
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,-75,1,0)
+title.Position = UDim2.new(0,10,0,0)
+title.BackgroundTransparency = 1
+title.Text = "DUDOXA MM2"
+title.TextColor3 = Color3.new(1,1,1)
+title.TextSize = 17
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = top
 
-local saveButton = make("TextButton", {
-    Position = UDim2.fromOffset(10,84),
-    Size = UDim2.new(1,-20,0,30),
-    BackgroundColor3 = Color3.fromRGB(55,55,55),
-    Text = "SAVE API KEY",
-    TextColor3 = Color3.new(1,1,1),
-    TextSize = 12
-},main)
+-- MINIMIZE BUTTON
+local minimize = Instance.new("TextButton")
+minimize.Size = UDim2.new(0,30,0,28)
+minimize.Position = UDim2.new(1,-38,0,5)
+minimize.BackgroundColor3 = Color3.fromRGB(55,55,55)
+minimize.Text = "—"
+minimize.TextColor3 = Color3.new(1,1,1)
+minimize.TextSize = 18
+minimize.Font = Enum.Font.GothamBold
+minimize.Parent = top
+corner(minimize, 7)
 
-local output = make("TextLabel", {
-    Position = UDim2.fromOffset(10,123),
-    Size = UDim2.new(1,-20,0,190),
-    BackgroundColor3 = Color3.fromRGB(20,20,20),
-    TextColor3 = Color3.new(1,1,1),
-    Text = "OPEN A TRADE TO START",
-    TextSize = 12,
-    TextWrapped = true,
-    TextYAlignment = Enum.TextYAlignment.Top
-},main)
+-- ROUND D BUTTON
+local floating = Instance.new("TextButton")
+floating.Size = UDim2.new(0,52,0,52)
+floating.Position = UDim2.new(0,18,0.5,-26)
+floating.BackgroundColor3 = Color3.fromRGB(10,10,10)
+floating.Text = "D"
+floating.TextColor3 = Color3.new(1,1,1)
+floating.TextSize = 25
+floating.Font = Enum.Font.GothamBold
+floating.Visible = false
+floating.Parent = gui
+corner(floating, 100)
+stroke(floating, 2)
 
-local status = make("TextLabel", {
-    Position = UDim2.fromOffset(10,320),
-    Size = UDim2.new(1,-20,0,25),
-    BackgroundTransparency = 1,
-    Text = "SCANNER: WAITING",
-    TextColor3 = Color3.new(1,1,1),
-    TextSize = 11
-},main)
+-- CONTENT
+local function makeLabel(text, y, size)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1,-20,0,size or 30)
+    label.Position = UDim2.new(0,10,0,y)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.new(1,1,1)
+    label.TextSize = 14
+    label.Font = Enum.Font.Gotham
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = main
+    return label
+end
 
-local apiKey = ""
-local cache = {}
-local busy = false
+makeLabel("YOUR SIDE: 0", 52).Name = "YourSide"
+makeLabel("THEIR SIDE: 0", 87).Name = "TheirSide"
+makeLabel("DIFFERENCE: 0", 122).Name = "Difference"
 
-saveButton.MouseButton1Click:Connect(function()
-    apiKey = keyBox.Text
-    keyBox.Text = ""
-    keyBox.PlaceholderText =
-        apiKey ~= "" and "KEY SAVED" or "ENTER API KEY"
+local result = makeLabel("RESULT: WAITING FOR TRADE", 163, 30)
+result.Font = Enum.Font.GothamBold
+result.TextSize = 13
+result.Name = "Result"
+
+local status = makeLabel("Waiting for trade...", 205, 25)
+status.TextColor3 = Color3.fromRGB(170,170,170)
+status.TextSize = 11
+status.Name = "Status"
+
+-- MINIMIZE / RESTORE
+minimize.MouseButton1Click:Connect(function()
+    main.Visible = false
+    floating.Visible = true
 end)
 
--- DRAG
-
-local dragging = false
-local dragStart
-local startPos
-
-title.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.Touch
-    or input.UserInputType == Enum.UserInputType.MouseButton1 then
-        dragging = true
-        dragStart = input.Position
-        startPos = main.Position
-    end
+floating.MouseButton1Click:Connect(function()
+    floating.Visible = false
+    main.Visible = true
 end)
 
-UIS.InputChanged:Connect(function(input)
-    if dragging and (
-        input.UserInputType == Enum.UserInputType.Touch
-        or input.UserInputType == Enum.UserInputType.MouseMovement
-    ) then
-        local delta = input.Position - dragStart
-        main.Position = UDim2.new(
-            startPos.X.Scale,
-            startPos.X.Offset + delta.X,
-            startPos.Y.Scale,
-            startPos.Y.Offset + delta.Y
-        )
-    end
-end)
+-- DRAG WINDOW
+local function makeDraggable(object, handle)
+    local dragging = false
+    local dragStart, startPos
 
-UIS.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.Touch
-    or input.UserInputType == Enum.UserInputType.MouseButton1 then
-        dragging = false
-    end
-end)
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = object.Position
 
--- API
-
-local function getValue(name)
-    if cache[name] ~= nil then
-        return cache[name]
-    end
-
-    local req = request or http_request or (syn and syn.request)
-    if not req or apiKey == "" then return nil end
-
-    local ok, response = pcall(function()
-        return req({
-            Url = "https://api.rblxvalue.com/v2/items/"
-                .. HttpService:UrlEncode(name:lower()),
-            Method = "GET",
-            Headers = {
-                ["X-Api-Key"] = apiKey
-            }
-        })
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
     end)
 
-    if not ok or not response or response.StatusCode ~= 200 then
-        return nil
-    end
-
-    local decoded, data = pcall(function()
-        return HttpService:JSONDecode(response.Body)
+    UIS.InputChanged:Connect(function(input)
+        if dragging and (
+            input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch
+        ) then
+            local delta = input.Position - dragStart
+            object.Position = UDim2.new(
+                startPos.X.Scale,
+                startPos.X.Offset + delta.X,
+                startPos.Y.Scale,
+                startPos.Y.Offset + delta.Y
+            )
+        end
     end)
-
-    if not decoded or type(data) ~= "table" then
-        return nil
-    end
-
-    local item = data.item or data
-    local value = tonumber(item.value)
-
-    if value then cache[name] = value end
-    return value
 end
 
--- FILTER TEXT
+makeDraggable(main, top)
+makeDraggable(floating, floating)
 
-local ignored = {
-    loading = true,
-    weapons = true,
-    pets = true,
-    effects = true,
-    powers = true,
-    emotes = true,
-    trade = true,
-    accept = true,
-    decline = true,
-    confirm = true,
-    cancel = true,
-    inventory = true,
-    youroffer = true,
-    theiroffer = true
-}
+-- STATUS
+status.Text = "UI READY | TRADE SCANNER NOT CONNECTED"
 
-local function cleanName(text)
-    if type(text) ~= "string" then return nil end
-
-    text = text:gsub("^%s+",""):gsub("%s+$","")
-    if #text < 2 or #text > 55 then return nil end
-
-    local lower = text:lower()
-
-    if ignored[lower] then return nil end
-    if lower:match("^x%d+$") then return nil end
-    if lower:match("^%d+%.?%d*$") then return nil end
-    if lower:find("accept") or lower:find("decline") then
-        return nil
-    end
-
-    return text
-end
-
--- FIND TRADE LABELS
-
-local function scanTrade()
-    local tradeGui = playerGui:FindFirstChild("TradeGUI", true)
-
-    if not tradeGui then
-        return nil,nil,"TRADE GUI NOT FOUND"
-    end
-
-    local camera = workspace.CurrentCamera
-    if not camera then
-        return nil,nil,"CAMERA NOT FOUND"
-    end
-
-    local middle = camera.ViewportSize.X / 2
-    local left = {}
-    local right = {}
-    local seen = {}
-    local found = 0
-
-    for _,obj in ipairs(tradeGui:GetDescendants()) do
-        if obj:IsA("TextLabel") and obj.Visible then
-
-            local insideInventory = false
-            local parent = obj.Parent
-
-            while parent and parent ~= tradeGui do
-                if parent.Name == "Items" then
-                    insideInventory = true
-                    break
-                end
-                parent = parent.Parent
-            end
-
-            if not insideInventory then
-                local name = cleanName(obj.Text)
-
-                if name then
-                    local pos = obj.AbsolutePosition
-                    local size = obj.AbsoluteSize
-
-                    if size.X > 0 and size.Y > 0 then
-                        local key = name:lower()
-
-                        if not seen[key .. tostring(pos.X)] then
-                            seen[key .. tostring(pos.X)] = true
-                            found = found + 1
-
-                            if pos.X + size.X/2 < middle then
-                                table.insert(left,name)
-                            else
-                                table.insert(right,name)
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end
-
-    return left,right,nil,found
-end
-
--- CALCULATE
-
-local function calculate(items)
-    local total = 0
-    local unknown = {}
-
-    for _,name in ipairs(items) do
-        local value = getValue(name)
-
-        if value then
-            total = total + value
-        else
-            table.insert(unknown,name)
-        end
-    end
-
-    return total,unknown
-end
-
-local function listText(items)
-    if #items == 0 then return "NONE" end
-    return table.concat(items,", ")
-end
-
-local function scan()
-    if busy then return end
-    busy = true
-
-    if apiKey == "" then
-        output.Text = "ENTER YOUR API KEY"
-        status.Text = "SCANNER: NO KEY"
-        busy = false
-        return
-    end
-
-    local left,right,err,found = scanTrade()
-
-    if err then
-        output.Text = err
-        status.Text = "SCANNER: WAITING"
-        busy = false
-        return
-    end
-
-    local leftTotal,leftUnknown = calculate(left)
-    local rightTotal,rightUnknown = calculate(right)
-
-    local verdict = "WAITING FOR ITEMS"
-
-    if #left > 0 or #right > 0 then
-        if #leftUnknown > 0 or #rightUnknown > 0 then
-            verdict = "UNKNOWN ITEM VALUE"
-        elseif leftTotal > rightTotal then
-            verdict = "YOU WIN"
-        elseif leftTotal < rightTotal then
-            verdict = "YOU LOSE"
-        else
-            verdict = "FAIR"
-        end
-    end
-
-    output.Text =
-        "YOUR SIDE: " .. string.format("%.2f",leftTotal) ..
-        "\nOTHER SIDE: " .. string.format("%.2f",rightTotal) ..
-        "\nDIFFERENCE: " .. string.format("%.2f",math.abs(leftTotal-rightTotal)) ..
-        "\nRESULT: " .. verdict ..
-        "\n\nYOUR ITEMS: " .. listText(left) ..
-        "\nOTHER ITEMS: " .. listText(right) ..
-        "\n\nUNKNOWN: " .. listText(leftUnknown) ..
-        " | " .. listText(rightUnknown)
-
-    status.Text = "TEXTS FOUND: " .. tostring(found or 0)
-    busy = false
-end
-
-task.spawn(function()
-    while gui.Parent do
-        scan()
-        task.wait(2)
-    end
-end)
-
-print("DUDOXA MM2 TRADE CHECKER V2 LOADED")
+print("DUDOXA MM2 Trade Checker loaded")
