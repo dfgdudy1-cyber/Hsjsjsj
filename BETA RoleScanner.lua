@@ -1,6 +1,5 @@
 
--- TORNADO HUB | ROLE SCANNER
--- On-screen diagnostic
+-- TORNADO HUB | ROLE SCANNER BETA 2
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,59 +15,82 @@ gui.ResetOnSpawn = false
 gui.Parent = playerGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0.85, 0, 0.55, 0)
-frame.Position = UDim2.new(0.075, 0, 0.2, 0)
+frame.Size = UDim2.new(0.9, 0, 0.65, 0)
+frame.Position = UDim2.new(0.05, 0, 0.15, 0)
 frame.BackgroundColor3 = Color3.fromRGB(15,15,15)
 frame.Parent = gui
 
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1,0,0,40)
-title.BackgroundColor3 = Color3.fromRGB(35,35,35)
+title.BackgroundColor3 = Color3.fromRGB(40,40,40)
 title.TextColor3 = Color3.new(1,1,1)
-title.Text = "TORNADO ROLE SCANNER"
+title.Text = "TORNADO ROLE SCANNER BETA 2"
 title.TextScaled = true
 title.Parent = frame
 
 local output = Instance.new("TextLabel")
 output.Position = UDim2.new(0,8,0,45)
-output.Size = UDim2.new(1,-16,1,-90)
+output.Size = UDim2.new(1,-16,1,-95)
 output.BackgroundTransparency = 1
 output.TextColor3 = Color3.new(1,1,1)
 output.TextXAlignment = Enum.TextXAlignment.Left
 output.TextYAlignment = Enum.TextYAlignment.Top
-output.TextSize = 13
+output.TextSize = 12
 output.TextWrapped = true
 output.Parent = frame
 
+local function inspect(obj, lines)
+    table.insert(lines, "OBJECT: " .. obj:GetFullName())
+    table.insert(lines, "CLASS: " .. obj.ClassName)
+
+    if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+        table.insert(lines, "TEXT: " .. obj.Text)
+    end
+
+    if obj:IsA("GuiObject") then
+        table.insert(lines, "VISIBLE: " .. tostring(obj.Visible))
+    end
+
+    if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
+        table.insert(lines, "IMAGE: " .. obj.Image)
+    end
+
+    for _, child in ipairs(obj:GetChildren()) do
+        table.insert(lines, "CHILD: " .. child.Name .. " [" .. child.ClassName .. "]")
+    end
+
+    table.insert(lines, "----------------")
+end
+
 local function scan()
     local lines = {}
+    local scoreboard = ReplicatedStorage:FindFirstChild("MainGUI")
 
-    local function inspect(root)
-        for _, obj in ipairs(root:GetDescendants()) do
-            local n = obj.Name:lower()
+    if not scoreboard then
+        return "MainGUI не найден."
+    end
 
-            if n:find("role") or n:find("murder")
-            or n:find("sheriff") or n:find("innocent") then
-                table.insert(lines, obj:GetFullName())
+    local targets = {
+        "Murderer",
+        "Sheriff"
+    }
+
+    for _, name in ipairs(targets) do
+        for _, obj in ipairs(scoreboard:GetDescendants()) do
+            if obj.Name == name then
+                inspect(obj, lines)
             end
         end
     end
 
-    inspect(ReplicatedStorage)
-
-    for _, p in ipairs(Players:GetPlayers()) do
-        inspect(p)
-    end
-
     if #lines == 0 then
-        return "Данные ролей не найдены.\n"
-            .. "Проверь игру и повтори сканирование."
+        return "Объекты не найдены."
     end
 
     return table.concat(lines, "\n")
 end
 
-output.Text = "Сканирование...\n"
+output.Text = "Проверка объектов..."
 task.wait(1)
 output.Text = scan()
 
