@@ -1,4 +1,5 @@
--- TORNADO HUB | MM2
+
+-- TORNADO HUB | MM2 ROLE ESP
 -- Mobile Edition
 
 local Players = game:GetService("Players")
@@ -70,9 +71,9 @@ local outlineButton = makeButton("Outline",50)
 local fillEnabled = false
 local outlineEnabled = false
 
--- Drag menu with mouse or touch
+-- DRAG MENU
+
 local dragging = false
-local dragInput
 local dragStart
 local startPosition
 
@@ -97,6 +98,7 @@ UIS.InputChanged:Connect(function(input)
         or input.UserInputType == Enum.UserInputType.Touch
     ) then
         local delta = input.Position - dragStart
+
         frame.Position = UDim2.new(
             startPosition.X.Scale,
             startPosition.X.Offset + delta.X,
@@ -106,78 +108,128 @@ UIS.InputChanged:Connect(function(input)
     end
 end)
 
-local function getRole(player)
-    local character = player.Character
-    if not character then return "Innocent" end
-
-    local tool = character:FindFirstChildOfClass("Tool")
-    if not tool then
-        return "Innocent"
-    end
-
-    local name = tool.Name:lower()
-
-    if name:find("knife") then
-        return "Murderer"
-    elseif name:find("gun") or name:find("revolver") then
-        return "Sheriff"
-    end
-
-    return "Innocent"
-end
+-- ROLE COLORS
 
 local colors = {
     Murderer = Color3.fromRGB(255,45,45),
     Sheriff = Color3.fromRGB(50,130,255),
-    Innocent = Color3.fromRGB(40,220,90)
+    Innocent = Color3.fromRGB(40,220,90),
+    Unknown = Color3.fromRGB(160,160,160)
 }
+
+-- ROLE DETECTION
+
+local function getRole(player)
+    local character = player.Character
+    local backpack = player:FindFirstChildOfClass("Backpack")
+
+    local tools = {}
+
+    if character then
+        for _,obj in ipairs(character:GetChildren()) do
+            if obj:IsA("Tool") then
+                table.insert(tools,obj)
+            end
+        end
+    end
+
+    if backpack then
+        for _,obj in ipairs(backpack:GetChildren()) do
+            if obj:IsA("Tool") then
+                table.insert(tools,obj)
+            end
+        end
+    end
+
+    for _,tool in ipairs(tools) do
+        local name = tool.Name:lower()
+
+        if name:find("knife") then
+            return "Murderer"
+        end
+
+        if name:find("revolver") or name:find("gun") then
+            return "Sheriff"
+        end
+    end
+
+    return "Unknown"
+end
+
+-- ESP UPDATE
 
 local function updateESP()
     for _,player in ipairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer and player.Character then
+        if player ~= LocalPlayer then
             local character = player.Character
-            local highlight = character:FindFirstChild("TornadoESP")
 
-            if fillEnabled or outlineEnabled then
-                if not highlight then
-                    highlight = Instance.new("Highlight")
-                    highlight.Name = "TornadoESP"
-                    highlight.Parent = character
+            if character then
+                local highlight = character:FindFirstChild("TornadoESP")
+
+                if fillEnabled or outlineEnabled then
+                    if not highlight then
+                        highlight = Instance.new("Highlight")
+                        highlight.Name = "TornadoESP"
+                        highlight.Parent = character
+                    end
+
+                    local role = getRole(player)
+                    local color = colors[role] or colors.Unknown
+
+                    highlight.FillColor = color
+                    highlight.OutlineColor = color
+
+                    highlight.FillTransparency =
+                        fillEnabled and 0.45 or 1
+
+                    highlight.OutlineTransparency =
+                        outlineEnabled and 0 or 1
+
+                    highlight.DepthMode =
+                        Enum.HighlightDepthMode.AlwaysOnTop
+                elseif highlight then
+                    highlight:Destroy()
                 end
-
-                local color = colors[getRole(player)]
-
-                highlight.FillColor = color
-                highlight.OutlineColor = color
-                highlight.FillTransparency = fillEnabled and 0.45 or 1
-                highlight.OutlineTransparency = outlineEnabled and 0 or 1
-                highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-            elseif highlight then
-                highlight:Destroy()
             end
         end
     end
 end
 
+-- FILL BUTTON
+
 fillButton.MouseButton1Click:Connect(function()
     fillEnabled = not fillEnabled
-    fillButton.Text = "Fill: "..(fillEnabled and "ON" or "OFF")
+
+    fillButton.Text =
+        "Fill: "..(fillEnabled and "ON" or "OFF")
+
     updateESP()
 end)
+
+-- OUTLINE BUTTON
 
 outlineButton.MouseButton1Click:Connect(function()
     outlineEnabled = not outlineEnabled
-    outlineButton.Text = "Outline: "..(outlineEnabled and "ON" or "OFF")
+
+    outlineButton.Text =
+        "Outline: "..(outlineEnabled and "ON" or "OFF")
+
     updateESP()
 end)
 
+-- MINIMIZE
+
 minimize.MouseButton1Click:Connect(function()
     content.Visible = not content.Visible
+
     frame.Size = content.Visible
         and UDim2.fromOffset(280,180)
         or UDim2.fromOffset(280,45)
+
     minimize.Text = content.Visible and "-" or "+"
 end)
+
+-- PLAYER EVENTS
 
 Players.PlayerAdded:Connect(function(player)
     player.CharacterAdded:Connect(function()
@@ -186,6 +238,8 @@ Players.PlayerAdded:Connect(function(player)
     end)
 end)
 
+-- MAIN LOOP
+
 task.spawn(function()
     while gui.Parent do
         updateESP()
@@ -193,4 +247,4 @@ task.spawn(function()
     end
 end)
 
-print("TORNADO HUB loaded!")
+print("TORNADO HUB ROLE ESP loaded!")
