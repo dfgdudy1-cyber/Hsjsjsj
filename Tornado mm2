@@ -1,0 +1,139 @@
+-- TORNADO HUB | MM2
+-- Mobile ESP UI
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local old = PlayerGui:FindFirstChild("TornadoHub")
+if old then
+    old:Destroy()
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "TornadoHub"
+gui.ResetOnSpawn = false
+gui.Parent = PlayerGui
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(280, 310)
+frame.Position = UDim2.new(0.5, -140, 0.5, -155)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+frame.BorderSizePixel = 0
+frame.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 12)
+corner.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -50, 0, 45)
+title.Position = UDim2.fromOffset(12, 0)
+title.BackgroundTransparency = 1
+title.Text = "TORNADO HUB"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 20
+title.Parent = frame
+
+local minimize = Instance.new("TextButton")
+minimize.Size = UDim2.fromOffset(35, 35)
+minimize.Position = UDim2.new(1, -42, 0, 5)
+minimize.Text = "-"
+minimize.TextSize = 22
+minimize.TextColor3 = Color3.new(1, 1, 1)
+minimize.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+minimize.Parent = frame
+
+local content = Instance.new("Frame")
+content.Position = UDim2.fromOffset(10, 55)
+content.Size = UDim2.new(1, -20, 1, -65)
+content.BackgroundTransparency = 1
+content.Parent = frame
+
+local function makeButton(name, y)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, 0, 0, 42)
+    button.Position = UDim2.fromOffset(0, y)
+    button.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.Font = Enum.Font.Gotham
+    button.TextSize = 15
+    button.Text = name .. ": OFF"
+    button.Parent = content
+
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 8)
+    c.Parent = button
+
+    return button
+end
+
+local fillButton = makeButton("Fill", 0)
+local outlineButton = makeButton("Outline", 52)
+
+local fillEnabled = false
+local outlineEnabled = false
+
+local function updateESP()
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local highlight = player.Character:FindFirstChild("TornadoESP")
+
+            if fillEnabled or outlineEnabled then
+                if not highlight then
+                    highlight = Instance.new("Highlight")
+                    highlight.Name = "TornadoESP"
+                    highlight.Parent = player.Character
+                end
+
+                highlight.FillTransparency = fillEnabled and 0.45 or 1
+                highlight.OutlineTransparency = outlineEnabled and 0 or 1
+
+                -- Temporary neutral color until role detection is added.
+                highlight.FillColor = Color3.fromRGB(0, 255, 0)
+                highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+            elseif highlight then
+                highlight:Destroy()
+            end
+        end
+    end
+end
+
+fillButton.MouseButton1Click:Connect(function()
+    fillEnabled = not fillEnabled
+    fillButton.Text = "Fill: " .. (fillEnabled and "ON" or "OFF")
+    updateESP()
+end)
+
+outlineButton.MouseButton1Click:Connect(function()
+    outlineEnabled = not outlineEnabled
+    outlineButton.Text = "Outline: " .. (outlineEnabled and "ON" or "OFF")
+    updateESP()
+end)
+
+minimize.MouseButton1Click:Connect(function()
+    content.Visible = not content.Visible
+    frame.Size = content.Visible
+        and UDim2.fromOffset(280, 310)
+        or UDim2.fromOffset(280, 50)
+    minimize.Text = content.Visible and "-" or "+"
+end)
+
+Players.PlayerAdded:Connect(function(player)
+    player.CharacterAdded:Connect(function()
+        task.wait(1)
+        updateESP()
+    end)
+end)
+
+task.spawn(function()
+    while gui.Parent do
+        updateESP()
+        task.wait(1)
+    end
+end)
+
+print("TORNADO HUB loaded")
