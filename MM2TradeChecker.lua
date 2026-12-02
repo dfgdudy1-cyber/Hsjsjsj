@@ -1,3 +1,4 @@
+
 -- DUDOXA MM2 TRADE CHECKER
 -- MOBILE BLACK & WHITE
 
@@ -7,118 +8,158 @@ local UIS = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local gui = player:WaitForChild("PlayerGui")
 
-local old = gui:FindFirstChild("DUDOXA_SCAN")
+local old = gui:FindFirstChild("MM2TradeChecker")
 if old then old:Destroy() end
 
 local screen = Instance.new("ScreenGui")
-screen.Name = "DUDOXA_SCAN"
+screen.Name = "MM2TradeChecker"
 screen.ResetOnSpawn = false
+screen.DisplayOrder = 999999
+screen.ZIndexBehavior = Enum.ZIndexBehavior.Global
 screen.Parent = gui
 
-local frame = Instance.new("Frame")
-frame.Size = UDim2.fromOffset(300, 330)
-frame.Position = UDim2.new(0.5, -150, 0.5, -165)
-frame.BackgroundColor3 = Color3.fromRGB(12,12,12)
-frame.BorderColor3 = Color3.fromRGB(255,255,255)
-frame.Parent = screen
-
-local top = Instance.new("TextButton")
-top.Size = UDim2.new(1,0,0,38)
-top.BackgroundColor3 = Color3.fromRGB(30,30,30)
-top.Text = "DUDOXA  |  MM2"
-top.TextColor3 = Color3.new(1,1,1)
-top.TextSize = 16
-top.Parent = frame
-
-local minimize = Instance.new("TextButton")
-minimize.Size = UDim2.fromOffset(35,30)
-minimize.Position = UDim2.new(1,-39,0,4)
-minimize.BackgroundColor3 = Color3.fromRGB(55,55,55)
-minimize.Text = "_"
-minimize.TextColor3 = Color3.new(1,1,1)
-minimize.Parent = frame
-
-local scan = Instance.new("TextButton")
-scan.Size = UDim2.new(1,-16,0,34)
-scan.Position = UDim2.fromOffset(8,44)
-scan.BackgroundColor3 = Color3.fromRGB(45,45,45)
-scan.Text = "SCAN TRADE"
-scan.TextColor3 = Color3.new(1,1,1)
-scan.TextSize = 14
-scan.Parent = frame
-
-local output = Instance.new("ScrollingFrame")
-output.Size = UDim2.new(1,-16,1,-88)
-output.Position = UDim2.fromOffset(8,82)
-output.BackgroundColor3 = Color3.fromRGB(22,22,22)
-output.BorderSizePixel = 0
-output.ScrollBarThickness = 4
-output.CanvasSize = UDim2.new()
-output.Parent = frame
-
-local layout = Instance.new("UIListLayout")
-layout.Padding = UDim.new(0,3)
-layout.Parent = output
-
-local mini = Instance.new("TextButton")
-mini.Size = UDim2.fromOffset(48,48)
-mini.Position = UDim2.new(0,20,0.5,0)
-mini.BackgroundColor3 = Color3.fromRGB(15,15,15)
-mini.BorderColor3 = Color3.new(1,1,1)
-mini.Text = "T"
-mini.TextColor3 = Color3.new(1,1,1)
-mini.TextSize = 22
-mini.Visible = false
-mini.Parent = screen
-
--- DRAG WINDOW
-local dragging = false
-local dragStart
-local startPos
-
-top.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = true
-        dragStart = input.Position
-        startPos = frame.Position
+local function create(class, props, parent)
+    local obj = Instance.new(class)
+    for k,v in pairs(props) do
+        obj[k] = v
     end
-end)
+    obj.Parent = parent
+    return obj
+end
 
-UIS.InputChanged:Connect(function(input)
-    if dragging and (
-        input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch
-    ) then
-        local delta = input.Position - dragStart
-        frame.Position = UDim2.new(
-            startPos.X.Scale,
-            startPos.X.Offset + delta.X,
-            startPos.Y.Scale,
-            startPos.Y.Offset + delta.Y
-        )
-    end
-end)
+local frame = create("Frame", {
+    Size = UDim2.fromOffset(300,350),
+    Position = UDim2.new(0.5,-150,0.5,-175),
+    BackgroundColor3 = Color3.fromRGB(12,12,12),
+    BorderColor3 = Color3.new(1,1,1),
+    Active = true,
+    ZIndex = 10
+}, screen)
 
-UIS.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = false
-    end
-end)
+local top = create("TextButton", {
+    Size = UDim2.new(1,0,0,38),
+    BackgroundColor3 = Color3.fromRGB(30,30,30),
+    Text = "DUDOXA | MM2",
+    TextColor3 = Color3.new(1,1,1),
+    TextSize = 16,
+    ZIndex = 11
+}, frame)
 
--- MINIMIZE
-minimize.MouseButton1Click:Connect(function()
-    frame.Visible = false
-    mini.Visible = true
-end)
+local hide = create("TextButton", {
+    Size = UDim2.fromOffset(35,30),
+    Position = UDim2.new(1,-39,0,4),
+    BackgroundColor3 = Color3.fromRGB(55,55,55),
+    Text = "_",
+    TextColor3 = Color3.new(1,1,1),
+    ZIndex = 12
+}, frame)
 
-mini.MouseButton1Click:Connect(function()
+local scan = create("TextButton", {
+    Size = UDim2.new(0.58,-12,0,34),
+    Position = UDim2.fromOffset(8,44),
+    BackgroundColor3 = Color3.fromRGB(45,45,45),
+    Text = "SCAN",
+    TextColor3 = Color3.new(1,1,1),
+    ZIndex = 11
+}, frame)
+
+local copy = create("TextButton", {
+    Size = UDim2.new(0.42,-12,0,34),
+    Position = UDim2.new(0.58,4,0,44),
+    BackgroundColor3 = Color3.fromRGB(45,45,45),
+    Text = "COPY",
+    TextColor3 = Color3.new(1,1,1),
+    ZIndex = 11
+}, frame)
+
+local output = create("ScrollingFrame", {
+    Size = UDim2.new(1,-16,1,-88),
+    Position = UDim2.fromOffset(8,82),
+    BackgroundColor3 = Color3.fromRGB(22,22,22),
+    BorderSizePixel = 0,
+    ScrollBarThickness = 4,
+    CanvasSize = UDim2.new(),
+    ZIndex = 11
+}, frame)
+
+local layout = create("UIListLayout", {
+    Padding = UDim.new(0,3)
+}, output)
+
+local mini = create("TextButton", {
+    Size = UDim2.fromOffset(48,48),
+    Position = UDim2.new(0,20,0.5,0),
+    BackgroundColor3 = Color3.fromRGB(15,15,15),
+    BorderColor3 = Color3.new(1,1,1),
+    Text = "T",
+    TextColor3 = Color3.new(1,1,1),
+    TextSize = 22,
+    Visible = false,
+    Active = true,
+    ZIndex = 20
+}, screen)
+
+local function makeDraggable(button, object, onTap)
+    local dragging = false
+    local moved = false
+    local startInput
+    local startPosition
+
+    button.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            moved = false
+            startInput = input.Position
+            startPosition = object.Position
+        end
+    end)
+
+    UIS.InputChanged:Connect(function(input)
+        if not dragging then return end
+
+        if input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseMovement then
+            local delta = input.Position - startInput
+
+            if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
+                moved = true
+            end
+
+            object.Position = UDim2.new(
+                startPosition.X.Scale,
+                startPosition.X.Offset + delta.X,
+                startPosition.Y.Scale,
+                startPosition.Y.Offset + delta.Y
+            )
+        end
+    end)
+
+    UIS.InputEnded:Connect(function(input)
+        if dragging and (
+            input.UserInputType == Enum.UserInputType.Touch
+            or input.UserInputType == Enum.UserInputType.MouseButton1
+        ) then
+            dragging = false
+            if not moved and onTap then
+                onTap()
+            end
+        end
+    end)
+end
+
+makeDraggable(top, frame)
+
+makeDraggable(mini, mini, function()
     frame.Visible = true
     mini.Visible = false
 end)
 
--- OUTPUT
+hide.MouseButton1Click:Connect(function()
+    frame.Visible = false
+    mini.Visible = true
+end)
+
 local function clearOutput()
     for _,v in ipairs(output:GetChildren()) do
         if v:IsA("TextLabel") then
@@ -128,46 +169,67 @@ local function clearOutput()
 end
 
 local function addLine(text)
-    local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(1,-5,0,27)
-    label.BackgroundColor3 = Color3.fromRGB(38,38,38)
-    label.TextColor3 = Color3.new(1,1,1)
-    label.TextSize = 11
-    label.TextXAlignment = Enum.TextXAlignment.Left
-    label.Text = "  "..text
-    label.Parent = output
+    local label = create("TextLabel", {
+        Size = UDim2.new(1,-5,0,32),
+        BackgroundColor3 = Color3.fromRGB(38,38,38),
+        TextColor3 = Color3.new(1,1,1),
+        TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextWrapped = true,
+        Text = text,
+        ZIndex = 12
+    }, output)
 end
 
--- SCAN
 scan.MouseButton1Click:Connect(function()
     clearOutput()
 
     local count = 0
     local images = 0
 
+    addLine("SCAN STARTED")
+
     for _,v in ipairs(gui:GetDescendants()) do
         if v:IsA("ImageLabel") or v:IsA("ImageButton") then
             if v.Image and v.Image ~= "" then
                 images += 1
-                if count < 35 then
-                    addLine("IMAGE: "..v.Name)
-                    count += 1
-                end
+                count += 1
+                addLine("IMAGE: "..v.Name.." | "..v.Image.." | "..v:GetFullName())
             end
         elseif v:IsA("TextLabel") or v:IsA("TextButton") then
-            local t = v.Text
-            if t and t ~= "" and count < 35 then
-                addLine("TEXT: "..string.sub(t,1,35))
+            if v.Text and v.Text ~= "" then
                 count += 1
+                addLine("TEXT: "..v.Text.." | "..v:GetFullName())
             end
         end
     end
 
     addLine("IMAGES FOUND: "..images)
+    addLine("TOTAL: "..count)
     addLine("SCAN COMPLETE")
+
+    task.wait()
     output.CanvasSize = UDim2.new(
-        0,0,0,layout.AbsoluteContentSize.Y + 8
+        0,0,0,layout.AbsoluteContentSize.Y + 10
     )
 end)
 
-print("DUDOXA MM2 LOADED")
+copy.MouseButton1Click:Connect(function()
+    local lines = {}
+
+    for _,v in ipairs(output:GetChildren()) do
+        if v:IsA("TextLabel") then
+            table.insert(lines, v.Text)
+        end
+    end
+
+    local result = table.concat(lines,"\n")
+
+    if setclipboard then
+        pcall(setclipboard,result)
+    elseif toclipboard then
+        pcall(toclipboard,result)
+    end
+end)
+
+print("DUDOXA MM2 CHECKER LOADED")
