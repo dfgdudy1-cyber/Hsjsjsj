@@ -1,6 +1,5 @@
-
 -- TORNADO HUB | MM2
--- STORM & FOG EDITION v2.0
+-- STORM & FOG EDITION v2.1 (AIM)
 -- Delta Mobile
 -- Client-side utility UI. Some functions depend on executor support.
 
@@ -33,7 +32,8 @@ local Defaults = {
     ESP = true,
     Fill = true,
     Outline = true,
-    AutoSave = false
+    AutoSave = false,
+    AutoShot = false
 }
 local Config = {}
 for k, v in pairs(Defaults) do Config[k] = v end
@@ -41,6 +41,7 @@ for k, v in pairs(Defaults) do Config[k] = v end
 local Connections = {}
 local Highlights = {}
 local PlayerData = {}
+local ToggleButtons = {}
 local Unloaded = false
 local CurrentTab = "MAIN"
 local Collapsed = false
@@ -249,7 +250,6 @@ Instance.new("UICorner", CollapseButton).CornerRadius = UDim.new(0, 6)
 local TabBar = Instance.new("Frame")
 TabBar.Size = UDim2.new(1, -20, 0, 34)
 TabBar.Position = UDim2.new(0, 10, 0, 53)
-
 TabBar.BackgroundTransparency = 1
 TabBar.ZIndex = 5
 TabBar.Parent = Main
@@ -272,8 +272,10 @@ local function makeButton(parent, text, size, position, z)
     return b
 end
 
-local MainTab = makeButton(TabBar, "MAIN", UDim2.new(0.5, -4, 1, 0), UDim2.new(0, 0, 0, 0))
-local SettingsTab = makeButton(TabBar, "SETTINGS", UDim2.new(0.5, -4, 1, 0), UDim2.new(0.5, 4, 0, 0))
+-- Three tabs: MAIN | SETTINGS | AIM
+local MainTab = makeButton(TabBar, "MAIN", UDim2.new(1 / 3, -4, 1, 0), UDim2.new(0, 0, 0, 0))
+local SettingsTab = makeButton(TabBar, "SETTINGS", UDim2.new(1 / 3, -4, 1, 0), UDim2.new(1 / 3, 2, 0, 0))
+local AimTab = makeButton(TabBar, "AIM", UDim2.new(1 / 3, -4, 1, 0), UDim2.new(2 / 3, 4, 0, 0))
 
 local Pages = {}
 local function makePage(name)
@@ -300,6 +302,18 @@ end
 
 local MainPage = makePage("MainPage")
 local SettingsPage = makePage("SettingsPage")
+local AimPage = makePage("AimPage")
+
+local PageByTab = {
+    MAIN = MainPage,
+    SETTINGS = SettingsPage,
+    AIM = AimPage
+}
+local TabButtons = {
+    MAIN = MainTab,
+    SETTINGS = SettingsTab,
+    AIM = AimTab
+}
 
 local function section(parent, text)
     local label = Instance.new("TextLabel")
@@ -363,6 +377,14 @@ local function refreshToggle(button, enabled)
     button.BackgroundColor3 = enabled and Color3.fromRGB(38, 105, 75) or Color3.fromRGB(75, 55, 58)
 end
 
+local function refreshAllToggles()
+    for key, button in pairs(ToggleButtons) do
+        if button and button.Parent then
+            refreshToggle(button, Config[key])
+        end
+    end
+end
+
 local function addToggle(parent, title, description, key, callback)
     local button
     button = actionRow(parent, title, description, function()
@@ -371,20 +393,25 @@ local function addToggle(parent, title, description, key, callback)
         if callback then callback(Config[key]) end
         if Config.AutoSave then saveConfig() end
     end)
+    ToggleButtons[key] = button
     refreshToggle(button, Config[key])
     return button
 end
 
+-- Shows only the current tab's page (and hides everything when collapsed)
 local function showTab(tab)
     CurrentTab = tab
-    MainPage.Visible = tab == "MAIN"
-    SettingsPage.Visible = tab == "SETTINGS"
-    MainTab.BackgroundColor3 = tab == "MAIN" and Color3.fromRGB(65, 91, 112) or Color3.fromRGB(42, 53, 66)
-    SettingsTab.BackgroundColor3 = tab == "SETTINGS" and Color3.fromRGB(65, 91, 112) or Color3.fromRGB(42, 53, 66)
+    for name, page in pairs(PageByTab) do
+        page.Visible = (not Collapsed) and name == tab
+    end
+    for name, button in pairs(TabButtons) do
+        button.BackgroundColor3 = name == tab and Color3.fromRGB(65, 91, 112) or Color3.fromRGB(42, 53, 66)
+    end
 end
 
 MainTab.MouseButton1Click:Connect(function() showTab("MAIN") end)
 SettingsTab.MouseButton1Click:Connect(function() showTab("SETTINGS") end)
+AimTab.MouseButton1Click:Connect(function() showTab("AIM") end)
 
 -- ROLE ESP
 section(MainPage, "PLAYER ESP")
@@ -413,7 +440,7 @@ local function getRole(player)
         if type(role) == "string" then
             role = string.lower(role)
             if role:find("murder") then return "Murderer" end
-            if role:find("sheriff") then return "Sheriff" end
+            if role:find("sheriff") or role:find("hero") then return "Sheriff" end
             if role:find("innocent") then return "Innocent" end
         end
     end
@@ -503,6 +530,249 @@ track(Players.PlayerRemoving:Connect(function(player)
     if Highlights[player] then Highlights[player]:Destroy(); Highlights[player] = nil end
 end))
 
+-- ============================================================
+-- AIM: AUTO SHOT MURDERER
+-- Based on the Vertex MM2 module (ShootMurderer / isPlayerVisible /
+-- Equip / Fetch). The auto-shot loop itself is written here.
+-- Remote used: <Character>.Gun.Shoot:FireServer(CFrame1, CFrame2)
+-- ============================================================
+section(AimPage, "AUTO SHOT")
+addToggle(AimPage, "Auto Shot Murderer", "Авто-выстрел по Murderer (только Sheriff)", "AutoShot", function(on)
+    notify(on and "Auto Shot включён" or "Auto Shot выключен")
+end)
+
+section(AimPage, "STATUS")
+
+local function statusRow(parent, title)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, -3, 0, 36)
+    row.BackgroundColor3 = Color3.fromRGB(29, 37, 47)
+    row.BackgroundTransparency = 0.08
+    row.BorderSizePixel = 0
+    row.ZIndex = 6
+    row.Parent = parent
+    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+
+    local name = Instance.new("TextLabel")
+    name.Size = UDim2.new(0.42, 0, 1, 0)
+    name.Position = UDim2.new(0, 10, 0, 0)
+    name.BackgroundTransparency = 1
+    name.Text = title
+    name.TextColor3 = Color3.fromRGB(235, 241, 247)
+    name.TextSize = 12
+    name.TextXAlignment = Enum.TextXAlignment.Left
+    name.Font = Enum.Font.GothamSemibold
+    name.ZIndex = 7
+    name.Parent = row
+
+    local value = Instance.new("TextLabel")
+    value.Size = UDim2.new(0.58, -18, 1, 0)
+    value.Position = UDim2.new(0.42, 4, 0, 0)
+    value.BackgroundTransparency = 1
+    value.Text = "--"
+    value.TextColor3 = Color3.fromRGB(145, 160, 175)
+    value.TextSize = 11
+    value.TextXAlignment = Enum.TextXAlignment.Right
+    value.TextTruncate = Enum.TextTruncate.AtEnd
+    value.Font = Enum.Font.GothamBold
+    value.ZIndex = 7
+    value.Parent = row
+    return value
+end
+
+local RoleStatus = statusRow(AimPage, "Role")
+local GunStatus = statusRow(AimPage, "Revolver")
+local MurdererStatus = statusRow(AimPage, "Murderer")
+
+local StatusGood = Color3.fromRGB(95, 220, 145)
+local StatusBad = Color3.fromRGB(235, 95, 95)
+local StatusNeutral = Color3.fromRGB(145, 160, 175)
+local StatusWarn = Color3.fromRGB(240, 200, 90)
+
+local function setStatus(label, text, color)
+    if label.Text ~= text then label.Text = text end
+    if label.TextColor3 ~= color then label.TextColor3 = color end
+end
+
+local function hasTool(player, toolName)
+    local backpack = player:FindFirstChildOfClass("Backpack")
+    if backpack and backpack:FindFirstChild(toolName) then return true end
+    local character = player.Character
+    return character ~= nil and character:FindFirstChild(toolName) ~= nil
+end
+
+-- Same idea as Vertex IsAlive: Killed/Dead flags from PlayerData,
+-- HumanoidCloned is treated as still alive.
+local function isAlive(player)
+    local character = player.Character
+    if not character then return false end
+    local data = PlayerData[player.Name]
+    if type(data) == "table" and (data.Killed or data.Dead) then
+        return character:FindFirstChild("HumanoidCloned") ~= nil
+    end
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    return humanoid ~= nil and humanoid.Health > 0
+end
+
+local function getLocalRole()
+    local role = getRole(LocalPlayer)
+    if (role == "Unknown" or role == "Innocent") and hasTool(LocalPlayer, "Gun") then
+        return "Sheriff"
+    end
+    if role == "Unknown" and hasTool(LocalPlayer, "Knife") then
+        return "Murderer"
+    end
+    return role
+end
+
+local function findMurderer(originPosition)
+    local best, bestDistance
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and getRole(player) == "Murderer" and isAlive(player) then
+            local character = player.Character
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            if root and humanoid then
+                local distance = (root.Position - originPosition).Magnitude
+                if not bestDistance or distance < bestDistance then
+                    best, bestDistance = player, distance
+                end
+            end
+        end
+    end
+    return best
+end
+
+local aimRayParams = RaycastParams.new()
+aimRayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+-- Line of sight from my root to target root. Any non-target part in the way blocks it.
+local function isPlayerVisible(rootPart, targetPlayer)
+    local targetCharacter = targetPlayer.Character
+    local targetRoot = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
+    if not targetRoot or not LocalPlayer.Character then return false end
+
+    aimRayParams.FilterDescendantsInstances = {LocalPlayer.Character}
+    local direction = targetRoot.Position - rootPart.Position
+    local hit = workspace:Raycast(rootPart.Position, direction, aimRayParams)
+    return hit == nil or hit.Instance:IsDescendantOf(targetCharacter)
+end
+
+local lastAimTick = 0
+local lastShot = 0
+local lastEquip = 0
+
+local function shootMurderer(character, rootPart, gunTool, murderer)
+    local murdererCharacter = murderer.Character
+    local murdererRoot = murdererCharacter and murdererCharacter:FindFirstChild("HumanoidRootPart")
+    local murdererHumanoid = murdererCharacter and murdererCharacter:FindFirstChildOfClass("Humanoid")
+    if not murdererRoot or not murdererHumanoid then return end
+
+    local handle = gunTool:FindFirstChild("Handle")
+    local reload = handle and handle:FindFirstChild("Reload")
+    if not reload or not reload:IsA("Sound") or reload.Playing then return end
+
+    local shootEvent = gunTool:FindFirstChild("Shoot")
+    if not shootEvent or not shootEvent:IsA("RemoteEvent") then return end
+
+    -- Target position prediction (same formula as Vertex ShootMurderer)
+    local velocity = murdererRoot.AssemblyLinearVelocity
+    local moveDirection = murdererHumanoid.MoveDirection
+    local predictedPosition = murdererRoot.Position
+        + (velocity * Vector3.new(0, 0.5, 0)) * (2.8 / 15)
+        + moveDirection * 2.8
+
+    local originCFrame
+    local gunShoulder = rootPart:FindFirstChild("GunShoulderAttachment")
+    if gunShoulder and gunShoulder:IsA("Attachment") then
+        originCFrame = gunShoulder.WorldCFrame
+    else
+        originCFrame = rootPart.CFrame
+    end
+
+    pcall(function()
+        shootEvent:FireServer(originCFrame, CFrame.new(predictedPosition))
+    end)
+end
+
+local function aimStep()
+    local now = os.clock()
+    local tabVisible = (not Collapsed) and CurrentTab == "AIM"
+    if not Config.AutoShot and not tabVisible then return end
+
+    local character = LocalPlayer.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+    local alive = humanoid ~= nil and rootPart ~= nil and humanoid.Health > 0 and isAlive(LocalPlayer)
+
+    local role = getLocalRole()
+    local isSheriff = role == "Sheriff"
+
+    local gunTool = character and character:FindFirstChild("Gun")
+    if gunTool and not gunTool:IsA("Tool") then gunTool = nil end
+    local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
+    local backpackGun = backpack and backpack:FindFirstChild("Gun")
+    if backpackGun and not backpackGun:IsA("Tool") then backpackGun = nil end
+
+    local murderer, visible
+    if alive and isSheriff then
+        murderer = findMurderer(rootPart.Position)
+        visible = murderer ~= nil and isPlayerVisible(rootPart, murderer)
+    end
+
+    -- Status labels
+    if tabVisible then
+        setStatus(RoleStatus, alive and role or (role .. " (dead)"),
+            (alive and isSheriff) and StatusGood or StatusNeutral)
+
+        if gunTool then
+            setStatus(GunStatus, "Equipped", StatusGood)
+        elseif backpackGun then
+            setStatus(GunStatus, "In backpack", StatusWarn)
+        else
+            setStatus(GunStatus, "None", StatusBad)
+        end
+
+        if not isSheriff then
+            setStatus(MurdererStatus, "Sheriff only", StatusNeutral)
+        elseif not murderer then
+            setStatus(MurdererStatus, "Not found", StatusBad)
+        elseif visible then
+            setStatus(MurdererStatus, murderer.Name .. " • visible", StatusGood)
+        else
+            setStatus(MurdererStatus, murderer.Name .. " • hidden", StatusWarn)
+        end
+    end
+
+    -- Shooting conditions: toggle, alive, Sheriff, Murderer found and visible
+    if not Config.AutoShot then return end
+    if not alive or not isSheriff or not murderer or not visible then return end
+
+    if not gunTool then
+        -- Equip the revolver only when there is a target to shoot at
+        if backpackGun and humanoid and now - lastEquip > 0.5 then
+            lastEquip = now
+            pcall(function() humanoid:EquipTool(backpackGun) end)
+        end
+        return
+    end
+
+    if now - lastShot < 0.35 then return end
+    lastShot = now
+    shootMurderer(character, rootPart, gunTool, murderer)
+end
+
+track(RunService.Heartbeat:Connect(function()
+    if Unloaded then return end
+    local now = os.clock()
+    if now - lastAimTick < 0.1 then return end
+    lastAimTick = now
+    local ok, err = pcall(aimStep)
+    if not ok then
+        warn("[TORNADO HUB] AutoShot error: " .. tostring(err))
+    end
+end))
+
 -- SETTINGS
 section(SettingsPage, "MENU")
 addToggle(SettingsPage, "Fog Animation", "Движение тумана на фоне", "Fog", function(on)
@@ -572,17 +842,7 @@ addAction(SettingsPage, "Load Config", "LOAD", function()
     Main.BackgroundTransparency = Config.Transparency
     Scale.Scale = Config.Scale
 
-    for _, page in pairs(Pages) do
-        for _, row in ipairs(page:GetChildren()) do
-            if row:IsA("Frame") then
-                local title = row:FindFirstChildWhichIsA("TextLabel")
-                local button = row:FindFirstChildWhichIsA("TextButton")
-                if title and button and Config[title.Text] ~= nil then
-                    refreshToggle(button, Config[title.Text])
-                end
-            end
-        end
-    end
+    refreshAllToggles()
 
     for _, item in ipairs(FogLayers) do
         if Config.Fog then item.Tween:Play() else item.Tween:Cancel() end
@@ -598,16 +858,20 @@ addAction(SettingsPage, "Reset Config", "RESET", function()
     Main.BackgroundTransparency = Config.Transparency
     Scale.Scale = Config.Scale
 
+    refreshAllToggles()
+
     for _, item in ipairs(FogLayers) do
         if Config.Fog then item.Tween:Play() else item.Tween:Cancel() end
     end
     if Config.Storm then StormTween:Play() else StormTween:Cancel() end
+    refreshAll()
     notify("Настройки сброшены")
     if Config.AutoSave then saveConfig() end
 end)
 
 addAction(SettingsPage, "Unload Script", "UNLOAD", function()
     Unloaded = true
+    Config.AutoShot = false
     for _, connection in ipairs(Connections) do
         pcall(function() connection:Disconnect() end)
     end
@@ -634,7 +898,7 @@ Status.ZIndex = 6
 Status.Parent = Main
 
 -- Drag menu (mobile + mouse)
-Header.InputBegan:Connect(function(input)
+track(Header.InputBegan:Connect(function(input)
     if Config.LockMenu then return end
     if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
@@ -642,7 +906,7 @@ Header.InputBegan:Connect(function(input)
         dragStart = input.Position
         startPos = Main.Position
     end
-end)
+end))
 
 track(UserInputService.InputChanged:Connect(function(input)
     if dragging and not Config.LockMenu and
@@ -667,9 +931,8 @@ CollapseButton.MouseButton1Click:Connect(function()
     Collapsed = not Collapsed
     CollapseButton.Text = Collapsed and "+" or "—"
     TabBar.Visible = not Collapsed
-    MainPage.Visible = not Collapsed and CurrentTab == "MAIN"
-    SettingsPage.Visible = not Collapsed and CurrentTab == "SETTINGS"
     Status.Visible = not Collapsed
+    showTab(CurrentTab)
 
     Main:TweenSize(
         Collapsed and UDim2.fromOffset(310, 45)
