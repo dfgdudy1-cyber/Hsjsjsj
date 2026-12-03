@@ -1,55 +1,106 @@
--- TORNADO HUB | Trade scanner (read-only)
--- Dumps GUI objects and remotes whose names contain "trade".
+-- TORNADO HUB | Trade scanner COMPACT (read-only)
+-- Prints a short report. Every line starts with [TS] so you can filter the console.
 -- Run while a trade window is open with items inside.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PlayerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local out = {}
-local count = 0
-local LIMIT = 1500 -- safety limit of lines
-
-local function add(line)
-    if count < LIMIT then
-        count = count + 1
-        table.insert(out, line)
-    end
+local lines = {}
+local function log(text)
+    table.insert(lines, "[TS] " .. text)
 end
 
-local function dump(o, d)
-    local extra = ""
-    if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
-        extra = " = " .. tostring(o.Text)
-    elseif o:IsA("ImageLabel") or o:IsA("ImageButton") then
-        extra = " img=" .. tostring(o.Image)
-    elseif o:IsA("ValueBase") then
-        extra = " val=" .. tostring(o.Value)
+-- true only if the object and all its parents up to the ScreenGui are visible
+local function isShown(object, root)
+    local current = object
+    while current and current ~= root.Parent do
+        if current:IsA("GuiObject") and not current.Visible then return false end
+        if current:IsA("ScreenGui") and not current.Enabled then return false end
+        current = current.Parent
     end
-    add(string.rep(" ", d) .. o.ClassName .. " " .. o.Name .. extra)
-    for _, c in ipairs(o:GetChildren()) do
-        dump(c, d + 1)
-    end
+    return true
 end
 
-add("== PLAYERGUI (names containing 'trade') ==")
-local found = false
-for _, g in ipairs(Players.LocalPlayer.PlayerGui:GetChildren()) do
+local function relPath(object, root)
+    local parts = {}
+    local current = object
+    while current and current ~= root do
+        table.insert(parts, 1, current.Name)
+        current = current.Parent
+    end
+    return root.Name .. ">" .. table.concat(parts, ">")
+end
+
+-- All ScreenGuis (helps if the trade window is not named "trade")
+local names = {}
+for _, g in ipairs(PlayerGui:GetChildren()) do
+    if g:IsA("ScreenGui") then
+        table.insert(names, g.Name .. (g.Enabled and "(on)" or "(off)"))
+    end
+end
+log("PlayerGui: " .. table.concat(names, ", "))
+
+local guis = {}
+for _, g in ipairs(PlayerGui:GetChildren()) do
     if g.Name:lower():find("trade") then
-        found = true
-        dump(g, 0)
+        table.insert(guis, g)
     end
 end
-if not found then add("none found") end
+if #guis == 0 then
+    log("NO ScreenGui with 'trade' in the name")
+end
 
-add("")
-add("== REPLICATEDSTORAGE (names containing 'trade') ==")
+for _, g in ipairs(guis) do
+    log("GUI " .. g.Name .. " Enabled=" .. tostring(g.Enabled) .. " descendants=" .. #g:GetDescendants())
+
+    -- visible texts (item names, player names, buttons)
+    local textCount = 0
+    for _, d in ipairs(g:GetDescendants()) do
+        if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text ~= "" and isShown(d, g) then
+            textCount = textCount + 1
+            if textCount <= 40 then
+                log("T " .. relPath(d, g) .. " = " .. d.Text)
+            end
+        end
+    end
+    log("visible texts total: " .. textCount)
+
+    -- visible containers with 3+ children (item slots / lists)
+    local containerCount = 0
+    for _, d in ipairs(g:GetDescendants()) do
+        if (d:IsA("Frame") or d:IsA("ScrollingFrame")) and #d:GetChildren() >= 3 and isShown(d, g) then
+            containerCount = containerCount + 1
+            if containerCount <= 25 then
+                log("C " .. relPath(d, g) .. " children=" .. #d:GetChildren())
+            end
+        end
+    end
+
+    -- visible item icons
+    local imageCount = 0
+    for _, d in ipairs(g:GetDescendants()) do
+        if (d:IsA("ImageLabel") or d:IsA("ImageButton")) and d.Image ~= "" and isShown(d, g) then
+            imageCount = imageCount + 1
+            if imageCount <= 15 then
+                log("I " .. relPath(d, g) .. " img=" .. tostring(d.Image))
+            end
+        end
+    end
+end
+
+-- trade remotes
+local remoteCount = 0
 for _, c in ipairs(ReplicatedStorage:GetDescendants()) do
-    if c.Name:lower():find("trade") then
-        add(c.ClassName .. " " .. c:GetFullName())
+    if (c:IsA("RemoteEvent") or c:IsA("RemoteFunction")) and c:GetFullName():lower():find("trade") then
+        remoteCount = remoteCount + 1
+        if remoteCount <= 25 then
+            log("R " .. c.ClassName .. " " .. c:GetFullName())
+        end
     end
 end
 
-local result = table.concat(out, "\n")
+local result = table.concat(lines, "\n")
 local copied = false
 if type(setclipboard) == "function" then
     copied = pcall(setclipboard, result)
@@ -59,7 +110,7 @@ print(result)
 pcall(function()
     game:GetService("StarterGui"):SetCore("SendNotification", {
         Title = "Trade Scanner",
-        Text = copied and ("Скопировано в буфер: " .. count .. " строк") or ("Смотри консоль: " .. count .. " строк"),
-        Duration = 6
+        Text = (copied and "Скопировано в буфер" or "Смотри консоль") .. ": " .. #lines .. " строк, ищи [TS]",
+        Duration = 8
     })
 end)
