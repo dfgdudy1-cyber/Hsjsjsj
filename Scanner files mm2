@@ -1,0 +1,65 @@
+-- TORNADO HUB | Trade scanner (read-only)
+-- Dumps GUI objects and remotes whose names contain "trade".
+-- Run while a trade window is open with items inside.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local out = {}
+local count = 0
+local LIMIT = 1500 -- safety limit of lines
+
+local function add(line)
+    if count < LIMIT then
+        count = count + 1
+        table.insert(out, line)
+    end
+end
+
+local function dump(o, d)
+    local extra = ""
+    if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
+        extra = " = " .. tostring(o.Text)
+    elseif o:IsA("ImageLabel") or o:IsA("ImageButton") then
+        extra = " img=" .. tostring(o.Image)
+    elseif o:IsA("ValueBase") then
+        extra = " val=" .. tostring(o.Value)
+    end
+    add(string.rep(" ", d) .. o.ClassName .. " " .. o.Name .. extra)
+    for _, c in ipairs(o:GetChildren()) do
+        dump(c, d + 1)
+    end
+end
+
+add("== PLAYERGUI (names containing 'trade') ==")
+local found = false
+for _, g in ipairs(Players.LocalPlayer.PlayerGui:GetChildren()) do
+    if g.Name:lower():find("trade") then
+        found = true
+        dump(g, 0)
+    end
+end
+if not found then add("none found") end
+
+add("")
+add("== REPLICATEDSTORAGE (names containing 'trade') ==")
+for _, c in ipairs(ReplicatedStorage:GetDescendants()) do
+    if c.Name:lower():find("trade") then
+        add(c.ClassName .. " " .. c:GetFullName())
+    end
+end
+
+local result = table.concat(out, "\n")
+local copied = false
+if type(setclipboard) == "function" then
+    copied = pcall(setclipboard, result)
+end
+print(result)
+
+pcall(function()
+    game:GetService("StarterGui"):SetCore("SendNotification", {
+        Title = "Trade Scanner",
+        Text = copied and ("Скопировано в буфер: " .. count .. " строк") or ("Смотри консоль: " .. count .. " строк"),
+        Duration = 6
+    })
+end)
