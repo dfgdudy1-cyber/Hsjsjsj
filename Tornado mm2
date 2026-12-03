@@ -226,6 +226,7 @@ local WINDOW_W, WINDOW_H, HEADER_H = 320, 420, 54
 
 local Gui = Instance.new("ScreenGui")
 Gui.Name = "TornadoHub"
+Gui.DisplayOrder = 2147483647 -- above every other game window (trade, shop, etc.)
 Gui.ResetOnSpawn = false
 Gui.IgnoreGuiInset = true
 Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
