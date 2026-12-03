@@ -1,5 +1,5 @@
 -- TORNADO HUB | MM2
--- STORM & FOG EDITION v2.3 (Black & White + ESP+)
+-- STORM & FOG EDITION v2.4 (Black & White + ESP+ + Trade Value)
 -- Delta Mobile
 -- Client-side utility UI. Some functions depend on executor support.
 
@@ -19,6 +19,10 @@ local previous = PlayerGui:FindFirstChild("TornadoHub")
 if previous then previous:Destroy() end
 
 local CONFIG_FILE = "TornadoHub_Config.json"
+local KEY_FILE = "TornadoHub_RBLXKey.txt"      -- API key stays on this device only
+local VALUES_FILE = "TornadoHub_Values.json"   -- local cache of item values
+local VALUES_TTL = 12 * 60 * 60                -- source lists refresh about every 12h
+
 local Defaults = {
     Fog = true,
     Storm = true,
@@ -34,6 +38,7 @@ local Defaults = {
     Outline = true,
     ESPNames = true,
     GunESP = true,
+    TradeValue = true,
     AutoSave = false,
     AutoShot = false
 }
@@ -58,6 +63,7 @@ local frameCount, fpsClock = 0, 0
 local refreshAll
 local updateGunESP
 local clearGunESP
+local updateTradePanel
 
 -- ESP colors by role
 local Colors = {
@@ -181,6 +187,36 @@ local function pressable(button, pressedScale)
     button.MouseButton1Down:Connect(function() to(pressedScale or 0.97) end)
     button.MouseButton1Up:Connect(function() to(1) end)
     button.MouseLeave:Connect(function() to(1) end)
+end
+
+-- Generic drag helper (touch + mouse) used by extra panels
+local function makeDraggable(handle, frame)
+    local isDragging = false
+    local dStart, sPos
+    track(handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            isDragging = true
+            dStart = input.Position
+            sPos = frame.Position
+        end
+    end))
+    track(UserInputService.InputChanged:Connect(function(input)
+        if isDragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dStart
+            frame.Position = UDim2.new(
+                sPos.X.Scale, sPos.X.Offset + delta.X,
+                sPos.Y.Scale, sPos.Y.Offset + delta.Y
+            )
+        end
+    end))
+    track(UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            isDragging = false
+        end
+    end))
 end
 
 -- ============================================================
@@ -320,7 +356,7 @@ local Subtitle = Instance.new("TextLabel")
 Subtitle.Size = UDim2.new(0, 220, 0, 14)
 Subtitle.Position = UDim2.new(0, 16, 0, 33)
 Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "STORM & FOG  •  MM2  •  v2.3"
+Subtitle.Text = "STORM & FOG  •  MM2  •  v2.4"
 Subtitle.TextColor3 = Color3.fromRGB(190, 190, 190)
 Subtitle.TextSize = 10
 Subtitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -1210,6 +1246,343 @@ track(RunService.Heartbeat:Connect(function()
 end))
 
 -- ============================================================
+-- TRADE VALUE
+-- Reads the trade window (verified structure from the scanner):
+--   PlayerGui.TradeGUI_Phone (or TradeGUI).Container.Trade
+--     .YourOffer / .TheirOffer .Container.NewItemN.ItemName.ColoredName (Text = item name)
+-- Values: RBLXValue API v2, field value_source_b = Supreme Values
+-- (falls back to the blended "value" when Supreme has no value).
+-- The API key is stored only on this device (TornadoHub_RBLXKey.txt).
+-- ============================================================
+local TRADE_GUIS = {"TradeGUI_Phone", "TradeGUI"}
+local ValueIndex = {}
+local ValueCount = 0
+local SessionKey = nil
+local ValuesBusy = false
+local ValuesStatus = nil
+
+local function normalizeName(text)
+    local lowered = string.lower(tostring(text))
+    local stripped = string.gsub(lowered, "<[^>]+>", "")
+    local cleaned = string.gsub(stripped, "[^%w]", "")
+    return cleaned
+end
+
+local function fmt(number)
+    local s = tostring(math.floor((tonumber(number) or 0) + 0.5))
+    local reversed = string.reverse(s)
+    local spaced = string.gsub(reversed, "(%d%d%d)", "%1,")
+    local result = string.reverse(spaced)
+    result = string.gsub(result, "^,", "")
+    return result
+end
+
+local function setValuesStatus(text, color)
+    if ValuesStatus then
+        setStatus(ValuesStatus, text, color)
+    end
+end
+
+local function readKey()
+    if SessionKey and SessionKey ~= "" then return SessionKey end
+    if type(isfile) == "function" and type(readfile) == "function" then
+        local ok, content = pcall(function()
+            if isfile(KEY_FILE) then return readfile(KEY_FILE) end
+            return nil
+        end)
+        if ok and type(content) == "string" then
+            local key = string.gsub(content, "%s+", "")
+            if key ~= "" then return key end
+        end
+    end
+    return nil
+end
+
+local function buildIndex(list)
+    local index, count = {}, 0
+    for _, item in ipairs(list) do
+        if type(item) == "table" and item.n and tonumber(item.v) then
+            index[normalizeName(item.n)] = {name = tostring(item.n), value = tonumber(item.v)}
+            count = count + 1
+        end
+    end
+    return index, count
+end
+
+-- Downloads all items page by page. Returns list, or nil + error message.
+local function fetchAllItems(key)
+    local list = {}
+    local offset, total, pages = 0, nil, 0
+    repeat
+        local url = "https://api.rblxvalue.com/v2/items?limit=100&offset=" .. offset .. "&api_key=" .. key
+        local ok, body = pcall(function() return game:HttpGet(url) end)
+        if not ok then return nil, tostring(body) end
+        local ok2, data = pcall(function() return HttpService:JSONDecode(body) end)
+        if not ok2 or type(data) ~= "table" then return nil, "bad response" end
+        if data.error then return nil, tostring(data.message or "api error") end
+
+        total = tonumber(data.total) or total or 0
+        local items = data.items or {}
+        for _, item in ipairs(items) do
+            local value = tonumber(item.value_source_b)
+            if not value or value <= 0 then value = tonumber(item.value) end
+            if item.name and value then
+                table.insert(list, {n = item.name, v = value})
+            end
+        end
+
+        offset = offset + 100
+        pages = pages + 1
+        if #items == 0 then break end
+        task.wait(0.35)
+    until offset >= (total or 0) or pages >= 20 or Unloaded
+
+    return list
+end
+
+local function loadValues(force)
+    if ValuesBusy then return end
+    ValuesBusy = true
+    task.spawn(function()
+        -- 1) local cache
+        local cacheAge
+        if type(isfile) == "function" and type(readfile) == "function" then
+            local ok, data = pcall(function()
+                if isfile(VALUES_FILE) then
+                    return HttpService:JSONDecode(readfile(VALUES_FILE))
+                end
+                return nil
+            end)
+            if ok and type(data) == "table" and type(data.items) == "table" then
+                local index, count = buildIndex(data.items)
+                if count > 0 then
+                    ValueIndex, ValueCount = index, count
+                    cacheAge = os.time() - (tonumber(data.t) or 0)
+                end
+            end
+        end
+
+        if not force and cacheAge and cacheAge < VALUES_TTL then
+            setValuesStatus("Cache • " .. ValueCount, Theme.Good)
+            ValuesBusy = false
+            return
+        end
+
+        -- 2) download fresh values
+        local key = readKey()
+        if not key then
+            if ValueCount > 0 then
+                setValuesStatus("Cache • " .. ValueCount, Theme.Warn)
+            else
+                setValuesStatus("No API key", Theme.Bad)
+            end
+            ValuesBusy = false
+            return
+        end
+
+        setValuesStatus("Loading...", Theme.Warn)
+        local list, err = fetchAllItems(key)
+        if Unloaded then
+            ValuesBusy = false
+            return
+        end
+
+        if list and #list > 0 then
+            local index, count = buildIndex(list)
+            ValueIndex, ValueCount = index, count
+            if type(writefile) == "function" then
+                pcall(function()
+                    writefile(VALUES_FILE, HttpService:JSONEncode({t = os.time(), items = list}))
+                end)
+            end
+            setValuesStatus("Live • " .. count, Theme.Good)
+        else
+            local short = tostring(err or "empty"):sub(1, 28)
+            setValuesStatus("Error: " .. short, Theme.Bad)
+        end
+        ValuesBusy = false
+    end)
+end
+
+-- Finds the visible trade frame (phone UI first, then desktop UI)
+local function findTradeFrame()
+    for _, guiName in ipairs(TRADE_GUIS) do
+        local gui = PlayerGui:FindFirstChild(guiName)
+        if gui and gui:IsA("ScreenGui") and gui.Enabled then
+            local container = gui:FindFirstChild("Container")
+            local trade = container and container:FindFirstChild("Trade")
+            if container and container:IsA("GuiObject") and container.Visible
+                and trade and trade:IsA("GuiObject") and trade.Visible then
+                return trade
+            end
+        end
+    end
+    return nil
+end
+
+local function readOffer(trade, sideName)
+    local names = {}
+    local side = trade:FindFirstChild(sideName)
+    local container = side and side:FindFirstChild("Container")
+    if not container then return names end
+    for _, child in ipairs(container:GetChildren()) do
+        if child:IsA("GuiObject") and child.Visible then
+            local itemName = child:FindFirstChild("ItemName")
+            local label = itemName and itemName:FindFirstChild("ColoredName")
+            if label and label:IsA("TextLabel") and label.Text ~= "" then
+                local clean = string.gsub(label.Text, "<[^>]+>", "")
+                table.insert(names, clean)
+            end
+        end
+    end
+    return names
+end
+
+local function evaluateOffer(names)
+    local lines, total, unknown = {}, 0, 0
+    for _, rawName in ipairs(names) do
+        local entry = ValueIndex[normalizeName(rawName)]
+        if entry then
+            total = total + entry.value
+            table.insert(lines, rawName .. "  " .. fmt(entry.value))
+        else
+            unknown = unknown + 1
+            table.insert(lines, rawName .. "  ?")
+        end
+    end
+    return lines, total, unknown
+end
+
+local function buildSideText(title, lines, total, unknown)
+    local out = {title .. ": " .. fmt(total)}
+    if #lines == 0 then
+        table.insert(out, "• -")
+    end
+    for i, line in ipairs(lines) do
+        if i > 8 then
+            table.insert(out, "+" .. (#lines - 8) .. " more")
+            break
+        end
+        table.insert(out, "• " .. line)
+    end
+    if unknown > 0 then
+        table.insert(out, "(? = нет значения: " .. unknown .. ")")
+    end
+    return table.concat(out, "\n")
+end
+
+-- Trade value panel (separate draggable window, only visible during a trade)
+local TradePanel = Instance.new("Frame")
+TradePanel.Name = "TradeValuePanel"
+TradePanel.AnchorPoint = Vector2.new(0, 0.5)
+TradePanel.Position = UDim2.new(0, 12, 0.5, 0)
+TradePanel.Size = UDim2.fromOffset(210, 0)
+TradePanel.AutomaticSize = Enum.AutomaticSize.Y
+TradePanel.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+TradePanel.BackgroundTransparency = 0.06
+TradePanel.BorderSizePixel = 0
+TradePanel.Visible = false
+TradePanel.ZIndex = 20
+TradePanel.Parent = Gui
+addCorner(TradePanel, 12)
+addStroke(TradePanel, Color3.fromRGB(215, 215, 215), 1.2, 0.2)
+
+local panelLayout = Instance.new("UIListLayout")
+panelLayout.Padding = UDim.new(0, 5)
+panelLayout.SortOrder = Enum.SortOrder.LayoutOrder
+panelLayout.Parent = TradePanel
+
+local panelPadding = Instance.new("UIPadding")
+panelPadding.PaddingTop = UDim.new(0, 8)
+panelPadding.PaddingBottom = UDim.new(0, 8)
+panelPadding.PaddingLeft = UDim.new(0, 10)
+panelPadding.PaddingRight = UDim.new(0, 10)
+panelPadding.Parent = TradePanel
+
+local PanelTitle = Instance.new("TextButton")
+PanelTitle.Size = UDim2.new(1, 0, 0, 20)
+PanelTitle.BackgroundTransparency = 1
+PanelTitle.AutoButtonColor = false
+PanelTitle.Text = "TRADE VALUE"
+PanelTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+PanelTitle.TextSize = 13
+PanelTitle.TextXAlignment = Enum.TextXAlignment.Left
+PanelTitle.Font = Enum.Font.GothamBlack
+PanelTitle.LayoutOrder = 1
+PanelTitle.ZIndex = 21
+PanelTitle.Parent = TradePanel
+makeDraggable(PanelTitle, TradePanel)
+
+local function panelLabel(order, textSize, font)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 0, 0)
+    label.AutomaticSize = Enum.AutomaticSize.Y
+    label.BackgroundTransparency = 1
+    label.TextWrapped = true
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.TextYAlignment = Enum.TextYAlignment.Top
+    label.Font = font or Enum.Font.GothamMedium
+    label.TextSize = textSize or 12
+    label.TextColor3 = Color3.fromRGB(240, 240, 240)
+    label.Text = ""
+    label.LayoutOrder = order
+    label.ZIndex = 21
+    label.Parent = TradePanel
+    return label
+end
+
+local GiveLabel = panelLabel(2, 12)
+local GetLabel = panelLabel(3, 12)
+local VerdictLabel = panelLabel(4, 14, Enum.Font.GothamBold)
+
+local VerdictWin = Color3.fromRGB(95, 220, 145)
+local VerdictLose = Color3.fromRGB(235, 100, 110)
+local VerdictFair = Color3.fromRGB(255, 255, 255)
+
+updateTradePanel = function()
+    if not Config.TradeValue then
+        TradePanel.Visible = false
+        return
+    end
+    local trade = findTradeFrame()
+    if not trade then
+        TradePanel.Visible = false
+        return
+    end
+    TradePanel.Visible = true
+
+    local giveNames = readOffer(trade, "YourOffer")
+    local getNames = readOffer(trade, "TheirOffer")
+    local giveLines, giveTotal, giveUnknown = evaluateOffer(giveNames)
+    local getLines, getTotal, getUnknown = evaluateOffer(getNames)
+
+    GiveLabel.Text = buildSideText("YOU GIVE", giveLines, giveTotal, giveUnknown)
+    GetLabel.Text = buildSideText("YOU GET", getLines, getTotal, getUnknown)
+
+    if ValueCount == 0 then
+        VerdictLabel.Text = "Нет данных значений\nSETTINGS > Trade Value"
+        VerdictLabel.TextColor3 = VerdictFair
+        return
+    end
+
+    local diff = getTotal - giveTotal
+    local biggest = math.max(giveTotal, getTotal)
+    if biggest == 0 then
+        VerdictLabel.Text = "-"
+        VerdictLabel.TextColor3 = VerdictFair
+    elseif math.abs(diff) <= biggest * 0.03 then
+        VerdictLabel.Text = "FAIR"
+        VerdictLabel.TextColor3 = VerdictFair
+    elseif diff > 0 then
+        VerdictLabel.Text = "WIN +" .. fmt(diff)
+        VerdictLabel.TextColor3 = VerdictWin
+    else
+        VerdictLabel.Text = "LOSE -" .. fmt(-diff)
+        VerdictLabel.TextColor3 = VerdictLose
+    end
+end
+
+-- ============================================================
 -- SETTINGS TAB
 -- ============================================================
 section(SettingsPage, "MENU")
@@ -1255,6 +1628,7 @@ end)
 
 addAction(SettingsPage, "Recenter Menu", "RESET", function()
     Main.Position = UDim2.new(0.5, -WINDOW_W / 2, 0.5, -WINDOW_H / 2)
+    TradePanel.Position = UDim2.new(0, 12, 0.5, 0)
     notify("Меню перемещено в центр")
 end)
 
@@ -1264,6 +1638,73 @@ addToggle(SettingsPage, "Anti AFK", "Попытка предотвратить A
     if on then
         notify("Anti AFK включён (если поддерживается executor)")
     end
+end)
+
+section(SettingsPage, "TRADE VALUE")
+addToggle(SettingsPage, "Trade Value", "Панель ценности предметов в трейде", "TradeValue", function()
+    updateTradePanel()
+end)
+
+ValuesStatus = statusRow(SettingsPage, "Values")
+
+-- API key input row (the key never leaves this device)
+local KeyRow = Instance.new("Frame")
+makeCardBase(KeyRow, 46)
+KeyRow.Parent = SettingsPage
+
+local KeyBox = Instance.new("TextBox")
+KeyBox.Size = UDim2.new(1, -112, 0, 30)
+KeyBox.Position = UDim2.new(0, 10, 0.5, -15)
+KeyBox.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+KeyBox.BorderSizePixel = 0
+KeyBox.PlaceholderText = "Paste RBLXValue API key"
+KeyBox.PlaceholderColor3 = Theme.Muted
+KeyBox.Text = ""
+KeyBox.TextColor3 = Theme.Text
+KeyBox.TextSize = 11
+KeyBox.Font = Enum.Font.Gotham
+KeyBox.ClearTextOnFocus = false
+KeyBox.ClipsDescendants = true
+KeyBox.TextXAlignment = Enum.TextXAlignment.Left
+KeyBox.ZIndex = 8
+KeyBox.Parent = KeyRow
+addCorner(KeyBox, 8)
+addStroke(KeyBox, Theme.Stroke, 1, 0.3)
+
+local SaveKeyButton = Instance.new("TextButton")
+SaveKeyButton.Size = UDim2.fromOffset(86, 30)
+SaveKeyButton.Position = UDim2.new(1, -98, 0.5, -15)
+SaveKeyButton.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+SaveKeyButton.AutoButtonColor = false
+SaveKeyButton.Text = "SAVE KEY"
+SaveKeyButton.TextColor3 = Theme.Text
+SaveKeyButton.TextSize = 11
+SaveKeyButton.Font = Enum.Font.GothamBold
+SaveKeyButton.ZIndex = 8
+SaveKeyButton.Parent = KeyRow
+addCorner(SaveKeyButton, 8)
+addStroke(SaveKeyButton, Color3.fromRGB(190, 190, 190), 1, 0.45)
+pressable(SaveKeyButton, 0.94)
+
+SaveKeyButton.MouseButton1Click:Connect(function()
+    local key = string.gsub(KeyBox.Text, "%s+", "")
+    if key == "" then
+        notify("Вставьте API-ключ в поле")
+        return
+    end
+    SessionKey = key
+    KeyBox.Text = ""
+    if type(writefile) == "function" then
+        local ok = pcall(writefile, KEY_FILE, key)
+        notify(ok and "Ключ сохранён на этом устройстве" or "Ключ не сохранён в файл (работает до выхода)")
+    else
+        notify("Файлы недоступны: ключ работает до выхода")
+    end
+    loadValues(true)
+end)
+
+addAction(SettingsPage, "Refresh Values", "REFRESH", function()
+    loadValues(true)
 end)
 
 section(SettingsPage, "CONFIG")
@@ -1277,6 +1718,7 @@ addAction(SettingsPage, "Load Config", "LOAD", function()
     applyAnimations()
     refreshAll()
     updateGunESP()
+    updateTradePanel()
 end)
 
 addAction(SettingsPage, "Reset Config", "RESET", function()
@@ -1290,6 +1732,7 @@ addAction(SettingsPage, "Reset Config", "RESET", function()
     applyAnimations()
     refreshAll()
     updateGunESP()
+    updateTradePanel()
     notify("Настройки сброшены")
     if Config.AutoSave then saveConfig() end
 end, true)
@@ -1408,7 +1851,7 @@ track(RunService.RenderStepped:Connect(function(dt)
     end
 end))
 
--- ESP refresh (tags/distance/gun drop) and anti-fling
+-- ESP refresh (tags/distance/gun drop), trade panel and anti-fling
 local lastRefresh = 0
 track(RunService.Heartbeat:Connect(function()
     if Unloaded then return end
@@ -1417,6 +1860,7 @@ track(RunService.Heartbeat:Connect(function()
         lastRefresh = os.clock()
         pcall(refreshAll)
         pcall(updateGunESP)
+        pcall(updateTradePanel)
     end
 
     if Config.NoFling then
@@ -1458,6 +1902,7 @@ end
 showTab("MAIN")
 refreshAll()
 updateGunESP()
+loadValues(false)
 
 -- Opening animation
 Scale.Scale = Config.Scale * 0.9
