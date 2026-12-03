@@ -1,5 +1,5 @@
 -- TORNADO HUB | MM2
--- STORM & FOG EDITION v2.2 (AIM + Redesign)
+-- STORM & FOG EDITION v2.3 (Black & White + ESP+)
 -- Delta Mobile
 -- Client-side utility UI. Some functions depend on executor support.
 
@@ -32,6 +32,8 @@ local Defaults = {
     ESP = true,
     Fill = true,
     Outline = true,
+    ESPNames = true,
+    GunESP = true,
     AutoSave = false,
     AutoShot = false
 }
@@ -40,6 +42,7 @@ for k, v in pairs(Defaults) do Config[k] = v end
 
 local Connections = {}
 local Highlights = {}
+local Tags = {}
 local PlayerData = {}
 local ToggleButtons = {}
 local StatusDots = {}
@@ -51,28 +54,38 @@ local dragStart, startPos
 local fps = 0
 local frameCount, fpsClock = 0, 0
 
+-- Forward declarations (defined later, used by UI callbacks)
+local refreshAll
+local updateGunESP
+local clearGunESP
+
+-- ESP colors by role
 local Colors = {
     Murderer = Color3.fromRGB(255, 55, 55),
     Sheriff = Color3.fromRGB(55, 145, 255),
     Innocent = Color3.fromRGB(55, 245, 125),
-    Unknown = Color3.fromRGB(55, 245, 125)
+    Unknown = Color3.fromRGB(215, 215, 215)
 }
+local GunColor = Color3.fromRGB(255, 214, 10)
 
--- UI theme (STORM & FOG)
+-- UI theme: BLACK & WHITE
 local Theme = {
-    Window = Color3.fromRGB(11, 15, 21),
-    Panel = Color3.fromRGB(16, 22, 30),
-    Card = Color3.fromRGB(24, 32, 43),
-    Stroke = Color3.fromRGB(52, 66, 84),
-    Text = Color3.fromRGB(234, 240, 247),
-    Muted = Color3.fromRGB(135, 152, 172),
-    Accent = Color3.fromRGB(86, 190, 255),
-    Accent2 = Color3.fromRGB(144, 118, 255),
-    SwitchOff = Color3.fromRGB(48, 58, 72),
-    SwitchOn = Color3.fromRGB(52, 168, 235),
-    Danger = Color3.fromRGB(235, 100, 110),
-    Good = Color3.fromRGB(95, 220, 145),
-    Warn = Color3.fromRGB(240, 200, 90)
+    Window = Color3.fromRGB(6, 6, 6),
+    Panel = Color3.fromRGB(12, 12, 12),
+    Card = Color3.fromRGB(22, 22, 22),
+    Stroke = Color3.fromRGB(78, 78, 78),
+    Text = Color3.fromRGB(255, 255, 255),
+    Muted = Color3.fromRGB(165, 165, 165),
+    Accent = Color3.fromRGB(240, 240, 240),
+    Accent2 = Color3.fromRGB(170, 170, 170),
+    SwitchOff = Color3.fromRGB(58, 58, 58),
+    SwitchOn = Color3.fromRGB(240, 240, 240),
+    KnobOff = Color3.fromRGB(190, 190, 190),
+    KnobOn = Color3.fromRGB(18, 18, 18),
+    Good = Color3.fromRGB(255, 255, 255),
+    Warn = Color3.fromRGB(200, 200, 200),
+    Bad = Color3.fromRGB(125, 125, 125),
+    Neutral = Color3.fromRGB(150, 150, 150)
 }
 
 local function track(connection)
@@ -144,6 +157,8 @@ local function addStroke(instance, color, thickness, transparency)
     return s
 end
 
+-- NOTE: UIGradient also recolors text of its parent, so it is only
+-- used on plain frames and strokes, never on text objects.
 local function accentGradient(parent, rotation)
     local g = Instance.new("UIGradient")
     g.Color = ColorSequence.new({
@@ -171,7 +186,7 @@ end
 -- ============================================================
 -- WINDOW
 -- ============================================================
-local WINDOW_W, WINDOW_H, HEADER_H = 320, 420, 52
+local WINDOW_W, WINDOW_H, HEADER_H = 320, 420, 54
 
 local Gui = Instance.new("ScreenGui")
 Gui.Name = "TornadoHub"
@@ -192,7 +207,7 @@ Main.Active = true
 Main.Parent = Gui
 addCorner(Main, 16)
 
-local mainStroke = addStroke(Main, Color3.new(1, 1, 1), 1.6, 0.1)
+local mainStroke = addStroke(Main, Color3.new(1, 1, 1), 1.6, 0.05)
 local strokeGradient = accentGradient(mainStroke, 0)
 
 local Scale = Instance.new("UIScale")
@@ -201,8 +216,8 @@ Scale.Parent = Main
 
 local Background = Instance.new("Frame")
 Background.Size = UDim2.fromScale(1, 1)
-Background.BackgroundColor3 = Theme.Panel
-Background.BackgroundTransparency = 0.06
+Background.BackgroundColor3 = Color3.new(1, 1, 1)
+Background.BackgroundTransparency = 0
 Background.BorderSizePixel = 0
 Background.ZIndex = 1
 Background.Parent = Main
@@ -210,9 +225,9 @@ addCorner(Background, 16)
 
 local bgGradient = Instance.new("UIGradient")
 bgGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(33, 43, 56)),
-    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(11, 15, 21)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(26, 34, 46))
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(38, 38, 38)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(6, 6, 6)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(28, 28, 28))
 })
 bgGradient.Rotation = 40
 bgGradient.Parent = Background
@@ -222,8 +237,8 @@ local function createFog(y, duration)
     local fog = Instance.new("Frame")
     fog.Size = UDim2.new(1.5, 0, 0, 54)
     fog.Position = UDim2.new(-0.5, 0, 0, y)
-    fog.BackgroundColor3 = Color3.fromRGB(190, 210, 225)
-    fog.BackgroundTransparency = 0.8
+    fog.BackgroundColor3 = Color3.fromRGB(210, 210, 210)
+    fog.BackgroundTransparency = 0.86
     fog.BorderSizePixel = 0
     fog.ZIndex = 2
     fog.Parent = Background
@@ -249,63 +264,77 @@ createFog(95, 5)
 createFog(205, 7)
 createFog(320, 6)
 
--- Header (drag handle)
-local Header = Instance.new("TextButton")
-Header.Name = "Header"
-Header.Size = UDim2.new(1, 0, 0, HEADER_H)
-Header.BackgroundColor3 = Color3.new(1, 1, 1)
-Header.BackgroundTransparency = 0
-Header.AutoButtonColor = false
-Header.Text = "TORNADO HUB"
-Header.TextColor3 = Theme.Text
-Header.TextSize = 17
-Header.TextXAlignment = Enum.TextXAlignment.Left
-Header.TextYAlignment = Enum.TextYAlignment.Top
-Header.Font = Enum.Font.GothamBold
-Header.ZIndex = 5
-Header.Parent = Main
-
-local headerPadding = Instance.new("UIPadding")
-headerPadding.PaddingLeft = UDim.new(0, 16)
-headerPadding.PaddingTop = UDim.new(0, 9)
-headerPadding.Parent = Header
+-- Header background (plain frame with gradient, no text on it)
+local HeaderBg = Instance.new("Frame")
+HeaderBg.Name = "HeaderBg"
+HeaderBg.Size = UDim2.new(1, 0, 0, HEADER_H)
+HeaderBg.BackgroundColor3 = Color3.new(1, 1, 1)
+HeaderBg.BorderSizePixel = 0
+HeaderBg.ZIndex = 3
+HeaderBg.Parent = Main
 
 local headerGradient = Instance.new("UIGradient")
 headerGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(34, 45, 60)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 27, 37))
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 40, 40)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(14, 14, 14))
 })
 headerGradient.Rotation = 0
-headerGradient.Parent = Header
+headerGradient.Parent = HeaderBg
 
 local HeaderLine = Instance.new("Frame")
 HeaderLine.Size = UDim2.new(1, 0, 0, 2)
 HeaderLine.Position = UDim2.new(0, 0, 1, -2)
 HeaderLine.BackgroundColor3 = Color3.new(1, 1, 1)
 HeaderLine.BorderSizePixel = 0
-HeaderLine.ZIndex = 6
-HeaderLine.Parent = Header
+HeaderLine.ZIndex = 4
+HeaderLine.Parent = HeaderBg
 accentGradient(HeaderLine, 0)
+
+-- Header (invisible drag handle)
+local Header = Instance.new("TextButton")
+Header.Name = "Header"
+Header.Size = UDim2.new(1, 0, 0, HEADER_H)
+Header.BackgroundTransparency = 1
+Header.AutoButtonColor = false
+Header.Text = ""
+Header.ZIndex = 5
+Header.Parent = Main
+
+-- Title (pure white, separate label so nothing recolors it)
+local Title = Instance.new("TextLabel")
+Title.Name = "Title"
+Title.Size = UDim2.new(0, 210, 0, 24)
+Title.Position = UDim2.new(0, 16, 0, 7)
+Title.BackgroundTransparency = 1
+Title.Text = "TORNADO HUB"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 19
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Font = Enum.Font.GothamBlack
+Title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+Title.TextStrokeTransparency = 0.5
+Title.ZIndex = 8
+Title.Parent = Main
 
 local Subtitle = Instance.new("TextLabel")
 Subtitle.Size = UDim2.new(0, 220, 0, 14)
-Subtitle.Position = UDim2.new(0, 16, 0, 31)
+Subtitle.Position = UDim2.new(0, 16, 0, 33)
 Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "STORM & FOG  •  MM2  •  v2.2"
-Subtitle.TextColor3 = Theme.Muted
-Subtitle.TextSize = 9
+Subtitle.Text = "STORM & FOG  •  MM2  •  v2.3"
+Subtitle.TextColor3 = Color3.fromRGB(190, 190, 190)
+Subtitle.TextSize = 10
 Subtitle.TextXAlignment = Enum.TextXAlignment.Left
 Subtitle.Font = Enum.Font.GothamMedium
-Subtitle.ZIndex = 6
+Subtitle.ZIndex = 8
 Subtitle.Parent = Main
 
 local Tornado = Instance.new("TextLabel")
 Tornado.Size = UDim2.fromOffset(40, 40)
-Tornado.Position = UDim2.new(1, -50, 0, 6)
+Tornado.Position = UDim2.new(1, -50, 0, 7)
 Tornado.BackgroundTransparency = 1
 Tornado.Text = "🌪"
 Tornado.TextSize = 26
-Tornado.ZIndex = 6
+Tornado.ZIndex = 8
 Tornado.Parent = Main
 
 local StormTween = TweenService:Create(
@@ -322,17 +351,17 @@ local StrokeTween = TweenService:Create(
 
 local CollapseButton = Instance.new("TextButton")
 CollapseButton.Size = UDim2.fromOffset(30, 28)
-CollapseButton.Position = UDim2.new(1, -90, 0, 12)
-CollapseButton.BackgroundColor3 = Color3.fromRGB(44, 56, 72)
+CollapseButton.Position = UDim2.new(1, -90, 0, 13)
+CollapseButton.BackgroundColor3 = Color3.fromRGB(44, 44, 44)
 CollapseButton.AutoButtonColor = false
 CollapseButton.Text = "—"
 CollapseButton.TextColor3 = Theme.Text
 CollapseButton.TextSize = 15
 CollapseButton.Font = Enum.Font.GothamBold
-CollapseButton.ZIndex = 7
+CollapseButton.ZIndex = 9
 CollapseButton.Parent = Main
 addCorner(CollapseButton, 8)
-addStroke(CollapseButton, Theme.Stroke, 1, 0.3)
+addStroke(CollapseButton, Theme.Stroke, 1, 0.2)
 pressable(CollapseButton, 0.92)
 
 -- Start / stop all decorative animations according to config
@@ -358,13 +387,13 @@ local TabIndex = {MAIN = 1, SETTINGS = 2, AIM = 3}
 local TabBar = Instance.new("Frame")
 TabBar.Size = UDim2.new(1, -24, 0, 36)
 TabBar.Position = UDim2.new(0, 12, 0, HEADER_H + 10)
-TabBar.BackgroundColor3 = Color3.fromRGB(13, 18, 25)
-TabBar.BackgroundTransparency = 0.05
+TabBar.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+TabBar.BackgroundTransparency = 0
 TabBar.BorderSizePixel = 0
 TabBar.ZIndex = 5
 TabBar.Parent = Main
 addCorner(TabBar, 11)
-addStroke(TabBar, Theme.Stroke, 1, 0.45)
+addStroke(TabBar, Theme.Stroke, 1, 0.3)
 
 local TabIndicator = Instance.new("Frame")
 TabIndicator.Size = UDim2.new(1 / 3, -4, 1, -6)
@@ -438,7 +467,7 @@ local function showTab(tab)
     end
     for name, button in pairs(TabButtons) do
         TweenService:Create(button, TweenInfo.new(0.2), {
-            TextColor3 = name == tab and Color3.fromRGB(10, 14, 20) or Theme.Muted
+            TextColor3 = name == tab and Color3.fromRGB(0, 0, 0) or Theme.Muted
         }):Play()
     end
     TweenService:Create(
@@ -468,15 +497,14 @@ local function section(parent, text)
     bar.ZIndex = 7
     bar.Parent = frame
     addCorner(bar, 2)
-    accentGradient(bar, 90)
 
     local label = Instance.new("TextLabel")
     label.Size = UDim2.new(1, -20, 1, 0)
     label.Position = UDim2.new(0, 16, 0, 0)
     label.BackgroundTransparency = 1
     label.Text = text
-    label.TextColor3 = Theme.Accent
-    label.TextSize = 10
+    label.TextColor3 = Theme.Text
+    label.TextSize = 11
     label.TextXAlignment = Enum.TextXAlignment.Left
     label.Font = Enum.Font.GothamBold
     label.ZIndex = 7
@@ -487,11 +515,11 @@ end
 local function makeCardBase(instance, height)
     instance.Size = UDim2.new(1, -4, 0, height)
     instance.BackgroundColor3 = Theme.Card
-    instance.BackgroundTransparency = 0.04
+    instance.BackgroundTransparency = 0
     instance.BorderSizePixel = 0
     instance.ZIndex = 6
     addCorner(instance, 11)
-    addStroke(instance, Theme.Stroke, 1, 0.4)
+    addStroke(instance, Theme.Stroke, 1, 0.35)
 end
 
 local function cardLabels(row, title, description, rightMargin)
@@ -537,16 +565,17 @@ local function actionRow(parent, title, label, callback, danger)
     local button = Instance.new("TextButton")
     button.Size = UDim2.fromOffset(86, 30)
     button.Position = UDim2.new(1, -98, 0.5, -15)
-    button.BackgroundColor3 = danger and Color3.fromRGB(62, 34, 42) or Color3.fromRGB(32, 52, 72)
+    -- danger buttons are inverted (white with black text)
+    button.BackgroundColor3 = danger and Color3.fromRGB(240, 240, 240) or Color3.fromRGB(40, 40, 40)
     button.AutoButtonColor = false
     button.Text = label
-    button.TextColor3 = danger and Theme.Danger or Theme.Accent
+    button.TextColor3 = danger and Color3.fromRGB(10, 10, 10) or Theme.Text
     button.TextSize = 11
     button.Font = Enum.Font.GothamBold
     button.ZIndex = 8
     button.Parent = row
     addCorner(button, 8)
-    addStroke(button, danger and Theme.Danger or Theme.Accent, 1, 0.55)
+    addStroke(button, Color3.fromRGB(190, 190, 190), 1, danger and 1 or 0.45)
     pressable(button, 0.94)
     button.MouseButton1Click:Connect(callback)
     return button
@@ -560,14 +589,20 @@ end
 local function refreshToggle(switch, enabled, instant)
     local knob = switch:FindFirstChild("Knob")
     local color = enabled and Theme.SwitchOn or Theme.SwitchOff
+    local knobColor = enabled and Theme.KnobOn or Theme.KnobOff
     local position = enabled and UDim2.new(1, -23, 0.5, -10) or UDim2.new(0, 3, 0.5, -10)
     if instant then
         switch.BackgroundColor3 = color
-        if knob then knob.Position = position end
+        if knob then
+            knob.Position = position
+            knob.BackgroundColor3 = knobColor
+        end
     else
         local info = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
         TweenService:Create(switch, info, {BackgroundColor3 = color}):Play()
-        if knob then TweenService:Create(knob, info, {Position = position}):Play() end
+        if knob then
+            TweenService:Create(knob, info, {Position = position, BackgroundColor3 = knobColor}):Play()
+        end
     end
 end
 
@@ -602,7 +637,7 @@ local function addToggle(parent, title, description, key, callback)
     knob.Name = "Knob"
     knob.Size = UDim2.fromOffset(20, 20)
     knob.Position = UDim2.new(0, 3, 0.5, -10)
-    knob.BackgroundColor3 = Color3.fromRGB(245, 249, 253)
+    knob.BackgroundColor3 = Theme.KnobOff
     knob.BorderSizePixel = 0
     knob.ZIndex = 9
     knob.Parent = switch
@@ -620,10 +655,15 @@ local function addToggle(parent, title, description, key, callback)
     return switch
 end
 
--- ROLE ESP
+-- ============================================================
+-- MAIN TAB: ESP
+-- ============================================================
 section(MainPage, "PLAYER ESP")
 addToggle(MainPage, "Role ESP", "Подсветка ролей игроков", "ESP", function()
-    -- ESP refresh loop reads this setting
+    refreshAll()
+end)
+addToggle(MainPage, "Name Tags", "Ник, роль и дистанция над игроком", "ESPNames", function()
+    refreshAll()
 end)
 addToggle(MainPage, "Fill", "Заливка подсветки", "Fill", function()
     for player, highlight in pairs(Highlights) do
@@ -638,6 +678,11 @@ addToggle(MainPage, "Outline", "Контур подсветки", "Outline", fun
             highlight.OutlineTransparency = Config.Outline and 0 or 1
         end
     end
+end)
+
+section(MainPage, "ITEMS ESP")
+addToggle(MainPage, "Gun Drop ESP", "Подсветка выпавшего пистолета", "GunESP", function()
+    if updateGunESP then updateGunESP() end
 end)
 
 local function getRole(player)
@@ -665,14 +710,97 @@ local function getRole(player)
     return "Unknown"
 end
 
+local function hasTool(player, toolName)
+    local backpack = player:FindFirstChildOfClass("Backpack")
+    if backpack and backpack:FindFirstChild(toolName) then return true end
+    local character = player.Character
+    return character ~= nil and character:FindFirstChild(toolName) ~= nil
+end
+
+-- Same idea as Vertex IsAlive: Killed/Dead flags from PlayerData,
+-- HumanoidCloned is treated as still alive.
+local function isAlive(player)
+    local character = player.Character
+    if not character then return false end
+    local data = PlayerData[player.Name]
+    if type(data) == "table" and (data.Killed or data.Dead) then
+        return character:FindFirstChild("HumanoidCloned") ~= nil
+    end
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    return humanoid ~= nil and humanoid.Health > 0
+end
+
+local function getLocalRoot()
+    local character = LocalPlayer.Character
+    return character and character:FindFirstChild("HumanoidRootPart")
+end
+
+-- Billboard tag (name line + info line)
+local function createTag(adornee, size, offset)
+    local gui = Instance.new("BillboardGui")
+    gui.Name = "TornadoTag"
+    gui.Adornee = adornee
+    gui.AlwaysOnTop = true
+    gui.Size = size or UDim2.fromOffset(160, 34)
+    gui.StudsOffset = offset or Vector3.new(0, 2.8, 0)
+    gui.LightInfluence = 0
+    gui.ResetOnSpawn = false
+
+    local nameLabel = Instance.new("TextLabel")
+    nameLabel.Name = "NameLabel"
+    nameLabel.Size = UDim2.new(1, 0, 0, 18)
+    nameLabel.BackgroundTransparency = 1
+    nameLabel.Font = Enum.Font.GothamBold
+    nameLabel.TextSize = 14
+    nameLabel.TextColor3 = Color3.new(1, 1, 1)
+    nameLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+    nameLabel.TextStrokeTransparency = 0.3
+    nameLabel.Parent = gui
+
+    local infoLabel = Instance.new("TextLabel")
+    infoLabel.Name = "InfoLabel"
+    infoLabel.Size = UDim2.new(1, 0, 0, 14)
+    infoLabel.Position = UDim2.new(0, 0, 0, 18)
+    infoLabel.BackgroundTransparency = 1
+    infoLabel.Font = Enum.Font.GothamMedium
+    infoLabel.TextSize = 11
+    infoLabel.TextColor3 = Color3.new(1, 1, 1)
+    infoLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+    infoLabel.TextStrokeTransparency = 0.4
+    infoLabel.Parent = gui
+
+    gui.Parent = adornee
+    return gui
+end
+
+local function clearPlayerESP(player)
+    local highlight = Highlights[player]
+    if highlight then
+        pcall(function() highlight:Destroy() end)
+        Highlights[player] = nil
+    end
+    local tag = Tags[player]
+    if tag then
+        pcall(function() tag:Destroy() end)
+        Tags[player] = nil
+    end
+end
+
 local function updatePlayer(player)
     if player == LocalPlayer or not Config.ESP then
-        if Highlights[player] then Highlights[player]:Destroy(); Highlights[player] = nil end
+        clearPlayerESP(player)
         return
     end
     local character = player.Character
-    if not character then return end
+    if not character or not isAlive(player) then
+        clearPlayerESP(player)
+        return
+    end
 
+    local role = getRole(player)
+    local color = Colors[role] or Colors.Unknown
+
+    -- Highlight
     local highlight = Highlights[player]
     if not highlight or highlight.Parent ~= character then
         if highlight then highlight:Destroy() end
@@ -682,19 +810,132 @@ local function updatePlayer(player)
         highlight.Parent = character
         Highlights[player] = highlight
     end
-
-    local role = getRole(player)
-    local color = Colors[role] or Colors.Unknown
     highlight.FillColor = color
     highlight.OutlineColor = color
     highlight.FillTransparency = Config.Fill and 0.55 or 1
     highlight.OutlineTransparency = Config.Outline and 0 or 1
     highlight.Enabled = Config.ESP
+
+    -- Name tag: nickname, role and distance
+    if Config.ESPNames then
+        local adornee = character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart")
+        if adornee then
+            local tag = Tags[player]
+            if not tag or tag.Parent ~= adornee then
+                if tag then tag:Destroy() end
+                tag = createTag(adornee)
+                Tags[player] = tag
+            end
+            local nameLabel = tag:FindFirstChild("NameLabel")
+            local infoLabel = tag:FindFirstChild("InfoLabel")
+            if nameLabel then
+                nameLabel.Text = player.Name
+                nameLabel.TextColor3 = color
+            end
+            if infoLabel then
+                local parts = {}
+                if role ~= "Unknown" then table.insert(parts, role) end
+                local localRoot = getLocalRoot()
+                local root = character:FindFirstChild("HumanoidRootPart")
+                if localRoot and root then
+                    table.insert(parts, math.floor((root.Position - localRoot.Position).Magnitude + 0.5) .. "m")
+                end
+                infoLabel.Text = table.concat(parts, "  •  ")
+            end
+        end
+    else
+        local tag = Tags[player]
+        if tag then
+            pcall(function() tag:Destroy() end)
+            Tags[player] = nil
+        end
+    end
 end
 
-local function refreshAll()
+refreshAll = function()
     for _, player in ipairs(Players:GetPlayers()) do
         updatePlayer(player)
+    end
+end
+
+-- ============================================================
+-- DROPPED GUN ESP
+-- Same lookup as the Vertex module: the map model (has "Spawns",
+-- not a lobby) contains a "GunDrop" object when the gun is dropped.
+-- ============================================================
+local GunHighlight, GunTag, LastGunDrop
+
+local function findMapModel()
+    for _, model in ipairs(workspace:GetChildren()) do
+        if model:IsA("Model") and not string.find(string.lower(model.Name), "lobby")
+            and model:FindFirstChild("Spawns") then
+            return model
+        end
+    end
+    return nil
+end
+
+local function findGunDrop()
+    local map = findMapModel()
+    local drop = map and map:FindFirstChild("GunDrop")
+    if not drop then
+        drop = workspace:FindFirstChild("GunDrop")
+    end
+    return drop
+end
+
+clearGunESP = function()
+    if GunHighlight then pcall(function() GunHighlight:Destroy() end) end
+    if GunTag then pcall(function() GunTag:Destroy() end) end
+    GunHighlight, GunTag, LastGunDrop = nil, nil, nil
+end
+
+updateGunESP = function()
+    if not Config.GunESP then
+        clearGunESP()
+        return
+    end
+
+    local drop = findGunDrop()
+    if not drop or not drop.Parent then
+        clearGunESP()
+        return
+    end
+
+    local part = drop:IsA("BasePart") and drop or drop:FindFirstChildWhichIsA("BasePart", true)
+
+    if drop ~= LastGunDrop then
+        LastGunDrop = drop
+        notify("Пистолет выпал!")
+    end
+
+    if not GunHighlight or GunHighlight.Parent ~= drop then
+        if GunHighlight then GunHighlight:Destroy() end
+        GunHighlight = Instance.new("Highlight")
+        GunHighlight.Name = "TornadoGunESP"
+        GunHighlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        GunHighlight.FillColor = GunColor
+        GunHighlight.OutlineColor = Color3.new(1, 1, 1)
+        GunHighlight.FillTransparency = 0.3
+        GunHighlight.OutlineTransparency = 0
+        GunHighlight.Parent = drop
+    end
+
+    if part then
+        if not GunTag or GunTag.Parent ~= part then
+            if GunTag then GunTag:Destroy() end
+            GunTag = createTag(part, UDim2.fromOffset(140, 34), Vector3.new(0, 2.2, 0))
+            local nameLabel = GunTag:FindFirstChild("NameLabel")
+            if nameLabel then
+                nameLabel.Text = "DROPPED GUN"
+                nameLabel.TextColor3 = GunColor
+            end
+        end
+        local infoLabel = GunTag:FindFirstChild("InfoLabel")
+        local localRoot = getLocalRoot()
+        if infoLabel and localRoot then
+            infoLabel.Text = math.floor((part.Position - localRoot.Position).Magnitude + 0.5) .. "m"
+        end
     end
 end
 
@@ -734,7 +975,7 @@ for _, player in ipairs(Players:GetPlayers()) do
     end
 end
 track(Players.PlayerRemoving:Connect(function(player)
-    if Highlights[player] then Highlights[player]:Destroy(); Highlights[player] = nil end
+    clearPlayerESP(player)
 end))
 
 -- ============================================================
@@ -758,7 +999,7 @@ local function statusRow(parent, title)
     local dot = Instance.new("Frame")
     dot.Size = UDim2.fromOffset(8, 8)
     dot.Position = UDim2.new(0, 14, 0.5, -4)
-    dot.BackgroundColor3 = Theme.Muted
+    dot.BackgroundColor3 = Theme.Neutral
     dot.BorderSizePixel = 0
     dot.ZIndex = 7
     dot.Parent = row
@@ -781,7 +1022,7 @@ local function statusRow(parent, title)
     value.Position = UDim2.new(0.4, 22, 0, 0)
     value.BackgroundTransparency = 1
     value.Text = "--"
-    value.TextColor3 = Theme.Muted
+    value.TextColor3 = Theme.Neutral
     value.TextSize = 11
     value.TextXAlignment = Enum.TextXAlignment.Right
     value.TextTruncate = Enum.TextTruncate.AtEnd
@@ -798,8 +1039,8 @@ local GunStatus = statusRow(AimPage, "Revolver")
 local MurdererStatus = statusRow(AimPage, "Murderer")
 
 local StatusGood = Theme.Good
-local StatusBad = Theme.Danger
-local StatusNeutral = Theme.Muted
+local StatusBad = Theme.Bad
+local StatusNeutral = Theme.Neutral
 local StatusWarn = Theme.Warn
 
 local function setStatus(label, text, color)
@@ -807,26 +1048,6 @@ local function setStatus(label, text, color)
     if label.TextColor3 ~= color then label.TextColor3 = color end
     local dot = StatusDots[label]
     if dot and dot.BackgroundColor3 ~= color then dot.BackgroundColor3 = color end
-end
-
-local function hasTool(player, toolName)
-    local backpack = player:FindFirstChildOfClass("Backpack")
-    if backpack and backpack:FindFirstChild(toolName) then return true end
-    local character = player.Character
-    return character ~= nil and character:FindFirstChild(toolName) ~= nil
-end
-
--- Same idea as Vertex IsAlive: Killed/Dead flags from PlayerData,
--- HumanoidCloned is treated as still alive.
-local function isAlive(player)
-    local character = player.Character
-    if not character then return false end
-    local data = PlayerData[player.Name]
-    if type(data) == "table" and (data.Killed or data.Dead) then
-        return character:FindFirstChild("HumanoidCloned") ~= nil
-    end
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    return humanoid ~= nil and humanoid.Health > 0
 end
 
 local function getLocalRole()
@@ -988,7 +1209,9 @@ track(RunService.Heartbeat:Connect(function()
     end
 end))
 
--- SETTINGS
+-- ============================================================
+-- SETTINGS TAB
+-- ============================================================
 section(SettingsPage, "MENU")
 addToggle(SettingsPage, "Fog Animation", "Движение тумана на фоне", "Fog", function()
     applyAnimations()
@@ -1053,6 +1276,7 @@ addAction(SettingsPage, "Load Config", "LOAD", function()
     refreshAllToggles()
     applyAnimations()
     refreshAll()
+    updateGunESP()
 end)
 
 addAction(SettingsPage, "Reset Config", "RESET", function()
@@ -1065,6 +1289,7 @@ addAction(SettingsPage, "Reset Config", "RESET", function()
     refreshAllToggles()
     applyAnimations()
     refreshAll()
+    updateGunESP()
     notify("Настройки сброшены")
     if Config.AutoSave then saveConfig() end
 end, true)
@@ -1078,6 +1303,10 @@ addAction(SettingsPage, "Unload Script", "UNLOAD", function()
     for _, highlight in pairs(Highlights) do
         pcall(function() highlight:Destroy() end)
     end
+    for _, tag in pairs(Tags) do
+        pcall(function() tag:Destroy() end)
+    end
+    clearGunESP()
     for _, item in ipairs(FogLayers) do
         pcall(function() item.Tween:Cancel() end)
     end
@@ -1091,7 +1320,7 @@ local FooterLine = Instance.new("Frame")
 FooterLine.Size = UDim2.new(1, -24, 0, 1)
 FooterLine.Position = UDim2.new(0, 12, 1, -28)
 FooterLine.BackgroundColor3 = Theme.Stroke
-FooterLine.BackgroundTransparency = 0.5
+FooterLine.BackgroundTransparency = 0.4
 FooterLine.BorderSizePixel = 0
 FooterLine.ZIndex = 6
 FooterLine.Parent = Main
@@ -1101,7 +1330,7 @@ Status.Size = UDim2.new(1, -20, 0, 20)
 Status.Position = UDim2.new(0, 10, 1, -25)
 Status.BackgroundTransparency = 1
 Status.Text = "TORNADO HUB  •  FPS: --  •  PING: --"
-Status.TextColor3 = Theme.Muted
+Status.TextColor3 = Color3.fromRGB(185, 185, 185)
 Status.TextSize = 10
 Status.Font = Enum.Font.GothamMedium
 Status.TextXAlignment = Enum.TextXAlignment.Center
@@ -1156,7 +1385,7 @@ CollapseButton.MouseButton1Click:Connect(function()
     )
 end)
 
--- FPS, ping, anti-fling and periodic ESP refresh
+-- FPS and ping
 track(RunService.RenderStepped:Connect(function(dt)
     if Unloaded then return end
     frameCount = frameCount + 1
@@ -1179,13 +1408,15 @@ track(RunService.RenderStepped:Connect(function(dt)
     end
 end))
 
+-- ESP refresh (tags/distance/gun drop) and anti-fling
 local lastRefresh = 0
 track(RunService.Heartbeat:Connect(function()
     if Unloaded then return end
 
-    if os.clock() - lastRefresh > 1.2 then
+    if os.clock() - lastRefresh > 0.3 then
         lastRefresh = os.clock()
-        refreshAll()
+        pcall(refreshAll)
+        pcall(updateGunESP)
     end
 
     if Config.NoFling then
@@ -1226,6 +1457,7 @@ end
 
 showTab("MAIN")
 refreshAll()
+updateGunESP()
 
 -- Opening animation
 Scale.Scale = Config.Scale * 0.9
