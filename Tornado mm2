@@ -1,5 +1,5 @@
 -- TORNADO HUB | MM2
--- STORM & FOG EDITION v2.1 (AIM)
+-- STORM & FOG EDITION v2.2 (AIM + Redesign)
 -- Delta Mobile
 -- Client-side utility UI. Some functions depend on executor support.
 
@@ -42,6 +42,7 @@ local Connections = {}
 local Highlights = {}
 local PlayerData = {}
 local ToggleButtons = {}
+local StatusDots = {}
 local Unloaded = false
 local CurrentTab = "MAIN"
 local Collapsed = false
@@ -55,6 +56,23 @@ local Colors = {
     Sheriff = Color3.fromRGB(55, 145, 255),
     Innocent = Color3.fromRGB(55, 245, 125),
     Unknown = Color3.fromRGB(55, 245, 125)
+}
+
+-- UI theme (STORM & FOG)
+local Theme = {
+    Window = Color3.fromRGB(11, 15, 21),
+    Panel = Color3.fromRGB(16, 22, 30),
+    Card = Color3.fromRGB(24, 32, 43),
+    Stroke = Color3.fromRGB(52, 66, 84),
+    Text = Color3.fromRGB(234, 240, 247),
+    Muted = Color3.fromRGB(135, 152, 172),
+    Accent = Color3.fromRGB(86, 190, 255),
+    Accent2 = Color3.fromRGB(144, 118, 255),
+    SwitchOff = Color3.fromRGB(48, 58, 72),
+    SwitchOn = Color3.fromRGB(52, 168, 235),
+    Danger = Color3.fromRGB(235, 100, 110),
+    Good = Color3.fromRGB(95, 220, 145),
+    Warn = Color3.fromRGB(240, 200, 90)
 }
 
 local function track(connection)
@@ -107,6 +125,54 @@ end
 -- Load saved settings, if executor supports files
 loadConfig(true)
 
+-- ============================================================
+-- UI HELPERS
+-- ============================================================
+local function addCorner(instance, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius)
+    c.Parent = instance
+    return c
+end
+
+local function addStroke(instance, color, thickness, transparency)
+    local s = Instance.new("UIStroke")
+    s.Color = color
+    s.Thickness = thickness or 1
+    s.Transparency = transparency or 0
+    s.Parent = instance
+    return s
+end
+
+local function accentGradient(parent, rotation)
+    local g = Instance.new("UIGradient")
+    g.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Theme.Accent),
+        ColorSequenceKeypoint.new(0.5, Theme.Accent2),
+        ColorSequenceKeypoint.new(1, Theme.Accent)
+    })
+    g.Rotation = rotation or 0
+    g.Parent = parent
+    return g
+end
+
+-- Small press animation for buttons (works for touch too)
+local function pressable(button, pressedScale)
+    local s = Instance.new("UIScale")
+    s.Parent = button
+    local function to(value)
+        TweenService:Create(s, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = value}):Play()
+    end
+    button.MouseButton1Down:Connect(function() to(pressedScale or 0.97) end)
+    button.MouseButton1Up:Connect(function() to(1) end)
+    button.MouseLeave:Connect(function() to(1) end)
+end
+
+-- ============================================================
+-- WINDOW
+-- ============================================================
+local WINDOW_W, WINDOW_H, HEADER_H = 320, 420, 52
+
 local Gui = Instance.new("ScreenGui")
 Gui.Name = "TornadoHub"
 Gui.ResetOnSpawn = false
@@ -116,23 +182,18 @@ Gui.Parent = PlayerGui
 
 local Main = Instance.new("Frame")
 Main.Name = "Main"
-Main.Size = UDim2.fromOffset(310, 390)
-Main.Position = UDim2.new(0.5, -155, 0.5, -195)
-Main.BackgroundColor3 = Color3.fromRGB(13, 17, 23)
+Main.Size = UDim2.fromOffset(WINDOW_W, WINDOW_H)
+Main.Position = UDim2.new(0.5, -WINDOW_W / 2, 0.5, -WINDOW_H / 2)
+Main.BackgroundColor3 = Theme.Window
 Main.BackgroundTransparency = Config.Transparency
 Main.BorderSizePixel = 0
 Main.ClipsDescendants = true
 Main.Active = true
 Main.Parent = Gui
+addCorner(Main, 16)
 
-local mainCorner = Instance.new("UICorner")
-mainCorner.CornerRadius = UDim.new(0, 13)
-mainCorner.Parent = Main
-
-local mainStroke = Instance.new("UIStroke")
-mainStroke.Color = Color3.fromRGB(105, 125, 145)
-mainStroke.Thickness = 1.4
-mainStroke.Parent = Main
+local mainStroke = addStroke(Main, Color3.new(1, 1, 1), 1.6, 0.1)
+local strokeGradient = accentGradient(mainStroke, 0)
 
 local Scale = Instance.new("UIScale")
 Scale.Scale = Config.Scale
@@ -140,32 +201,29 @@ Scale.Parent = Main
 
 local Background = Instance.new("Frame")
 Background.Size = UDim2.fromScale(1, 1)
-Background.BackgroundColor3 = Color3.fromRGB(20, 26, 34)
-Background.BackgroundTransparency = 0.08
+Background.BackgroundColor3 = Theme.Panel
+Background.BackgroundTransparency = 0.06
 Background.BorderSizePixel = 0
 Background.ZIndex = 1
 Background.Parent = Main
-
-local bgCorner = Instance.new("UICorner")
-bgCorner.CornerRadius = UDim.new(0, 13)
-bgCorner.Parent = Background
+addCorner(Background, 16)
 
 local bgGradient = Instance.new("UIGradient")
 bgGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(35, 45, 57)),
-    ColorSequenceKeypoint.new(0.55, Color3.fromRGB(12, 16, 22)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(28, 36, 46))
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(33, 43, 56)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(11, 15, 21)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(26, 34, 46))
 })
-bgGradient.Rotation = 35
+bgGradient.Rotation = 40
 bgGradient.Parent = Background
 
 local FogLayers = {}
 local function createFog(y, duration)
     local fog = Instance.new("Frame")
-    fog.Size = UDim2.new(1.5, 0, 0, 48)
+    fog.Size = UDim2.new(1.5, 0, 0, 54)
     fog.Position = UDim2.new(-0.5, 0, 0, y)
     fog.BackgroundColor3 = Color3.fromRGB(190, 210, 225)
-    fog.BackgroundTransparency = 0.78
+    fog.BackgroundTransparency = 0.8
     fog.BorderSizePixel = 0
     fog.ZIndex = 2
     fog.Parent = Background
@@ -181,50 +239,72 @@ local function createFog(y, duration)
     local tween = TweenService:Create(
         fog,
         TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-        {Position = UDim2.new(0, 0, 0, y + 18)}
+        {Position = UDim2.new(0, 0, 0, y + 20)}
     )
     table.insert(FogLayers, {Tween = tween})
     if Config.Fog then tween:Play() end
 end
 
-createFog(75, 5)
-createFog(175, 7)
-createFog(285, 6)
+createFog(95, 5)
+createFog(205, 7)
+createFog(320, 6)
 
+-- Header (drag handle)
 local Header = Instance.new("TextButton")
-Header.Size = UDim2.new(1, 0, 0, 45)
-Header.BackgroundColor3 = Color3.fromRGB(27, 35, 45)
-Header.BackgroundTransparency = 0.08
-Header.Text = "  TORNADO HUB"
-Header.TextColor3 = Color3.fromRGB(240, 245, 250)
-Header.TextSize = 16
+Header.Name = "Header"
+Header.Size = UDim2.new(1, 0, 0, HEADER_H)
+Header.BackgroundColor3 = Color3.new(1, 1, 1)
+Header.BackgroundTransparency = 0
+Header.AutoButtonColor = false
+Header.Text = "TORNADO HUB"
+Header.TextColor3 = Theme.Text
+Header.TextSize = 17
 Header.TextXAlignment = Enum.TextXAlignment.Left
+Header.TextYAlignment = Enum.TextYAlignment.Top
 Header.Font = Enum.Font.GothamBold
 Header.ZIndex = 5
 Header.Parent = Main
 
-local headerCorner = Instance.new("UICorner")
-headerCorner.CornerRadius = UDim.new(0, 12)
-headerCorner.Parent = Header
+local headerPadding = Instance.new("UIPadding")
+headerPadding.PaddingLeft = UDim.new(0, 16)
+headerPadding.PaddingTop = UDim.new(0, 9)
+headerPadding.Parent = Header
+
+local headerGradient = Instance.new("UIGradient")
+headerGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(34, 45, 60)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 27, 37))
+})
+headerGradient.Rotation = 0
+headerGradient.Parent = Header
+
+local HeaderLine = Instance.new("Frame")
+HeaderLine.Size = UDim2.new(1, 0, 0, 2)
+HeaderLine.Position = UDim2.new(0, 0, 1, -2)
+HeaderLine.BackgroundColor3 = Color3.new(1, 1, 1)
+HeaderLine.BorderSizePixel = 0
+HeaderLine.ZIndex = 6
+HeaderLine.Parent = Header
+accentGradient(HeaderLine, 0)
 
 local Subtitle = Instance.new("TextLabel")
-Subtitle.Size = UDim2.new(0, 190, 0, 14)
-Subtitle.Position = UDim2.new(0, 13, 0, 26)
+Subtitle.Size = UDim2.new(0, 220, 0, 14)
+Subtitle.Position = UDim2.new(0, 16, 0, 31)
 Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "STORM & FOG  /  MM2"
-Subtitle.TextColor3 = Color3.fromRGB(145, 165, 185)
+Subtitle.Text = "STORM & FOG  •  MM2  •  v2.2"
+Subtitle.TextColor3 = Theme.Muted
 Subtitle.TextSize = 9
 Subtitle.TextXAlignment = Enum.TextXAlignment.Left
-Subtitle.Font = Enum.Font.Gotham
+Subtitle.Font = Enum.Font.GothamMedium
 Subtitle.ZIndex = 6
 Subtitle.Parent = Main
 
 local Tornado = Instance.new("TextLabel")
 Tornado.Size = UDim2.fromOffset(40, 40)
-Tornado.Position = UDim2.new(1, -47, 0, 2)
+Tornado.Position = UDim2.new(1, -50, 0, 6)
 Tornado.BackgroundTransparency = 1
 Tornado.Text = "🌪"
-Tornado.TextSize = 25
+Tornado.TextSize = 26
 Tornado.ZIndex = 6
 Tornado.Parent = Main
 
@@ -233,69 +313,109 @@ local StormTween = TweenService:Create(
     TweenInfo.new(4, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1),
     {Rotation = 360}
 )
-if Config.Storm then StormTween:Play() end
+
+local StrokeTween = TweenService:Create(
+    strokeGradient,
+    TweenInfo.new(6, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1),
+    {Rotation = 360}
+)
 
 local CollapseButton = Instance.new("TextButton")
-CollapseButton.Size = UDim2.fromOffset(28, 26)
-CollapseButton.Position = UDim2.new(1, -82, 0, 9)
-CollapseButton.BackgroundColor3 = Color3.fromRGB(55, 67, 82)
+CollapseButton.Size = UDim2.fromOffset(30, 28)
+CollapseButton.Position = UDim2.new(1, -90, 0, 12)
+CollapseButton.BackgroundColor3 = Color3.fromRGB(44, 56, 72)
+CollapseButton.AutoButtonColor = false
 CollapseButton.Text = "—"
-CollapseButton.TextColor3 = Color3.new(1, 1, 1)
-CollapseButton.TextSize = 16
+CollapseButton.TextColor3 = Theme.Text
+CollapseButton.TextSize = 15
 CollapseButton.Font = Enum.Font.GothamBold
 CollapseButton.ZIndex = 7
 CollapseButton.Parent = Main
-Instance.new("UICorner", CollapseButton).CornerRadius = UDim.new(0, 6)
+addCorner(CollapseButton, 8)
+addStroke(CollapseButton, Theme.Stroke, 1, 0.3)
+pressable(CollapseButton, 0.92)
+
+-- Start / stop all decorative animations according to config
+local function applyAnimations()
+    for _, item in ipairs(FogLayers) do
+        if Config.Fog then item.Tween:Play() else item.Tween:Cancel() end
+    end
+    if Config.Storm then
+        StormTween:Play()
+        StrokeTween:Play()
+    else
+        StormTween:Cancel()
+        StrokeTween:Cancel()
+        Tornado.Rotation = 0
+    end
+end
+applyAnimations()
+
+-- Tab bar with sliding indicator
+local TabNames = {"MAIN", "SETTINGS", "AIM"}
+local TabIndex = {MAIN = 1, SETTINGS = 2, AIM = 3}
 
 local TabBar = Instance.new("Frame")
-TabBar.Size = UDim2.new(1, -20, 0, 34)
-TabBar.Position = UDim2.new(0, 10, 0, 53)
-TabBar.BackgroundTransparency = 1
+TabBar.Size = UDim2.new(1, -24, 0, 36)
+TabBar.Position = UDim2.new(0, 12, 0, HEADER_H + 10)
+TabBar.BackgroundColor3 = Color3.fromRGB(13, 18, 25)
+TabBar.BackgroundTransparency = 0.05
+TabBar.BorderSizePixel = 0
 TabBar.ZIndex = 5
 TabBar.Parent = Main
+addCorner(TabBar, 11)
+addStroke(TabBar, Theme.Stroke, 1, 0.45)
 
-local function makeButton(parent, text, size, position, z)
+local TabIndicator = Instance.new("Frame")
+TabIndicator.Size = UDim2.new(1 / 3, -4, 1, -6)
+TabIndicator.Position = UDim2.new(0, 2, 0, 3)
+TabIndicator.BackgroundColor3 = Color3.new(1, 1, 1)
+TabIndicator.BorderSizePixel = 0
+TabIndicator.ZIndex = 6
+TabIndicator.Parent = TabBar
+addCorner(TabIndicator, 8)
+accentGradient(TabIndicator, 20)
+
+local TabButtons = {}
+for i, name in ipairs(TabNames) do
     local b = Instance.new("TextButton")
-    b.Size = size
-    b.Position = position
-    b.BackgroundColor3 = Color3.fromRGB(42, 53, 66)
-    b.TextColor3 = Color3.fromRGB(235, 241, 247)
-    b.Text = text
-    b.TextSize = 12
+    b.Name = name
+    b.Size = UDim2.new(1 / 3, 0, 1, 0)
+    b.Position = UDim2.new((i - 1) / 3, 0, 0, 0)
+    b.BackgroundTransparency = 1
+    b.AutoButtonColor = false
+    b.Text = name
+    b.TextColor3 = Theme.Muted
+    b.TextSize = 11
     b.Font = Enum.Font.GothamBold
-    b.AutoButtonColor = true
-    b.ZIndex = z or 6
-    b.Parent = parent
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, 7)
-    c.Parent = b
-    return b
+    b.ZIndex = 7
+    b.Parent = TabBar
+    TabButtons[name] = b
 end
 
--- Three tabs: MAIN | SETTINGS | AIM
-local MainTab = makeButton(TabBar, "MAIN", UDim2.new(1 / 3, -4, 1, 0), UDim2.new(0, 0, 0, 0))
-local SettingsTab = makeButton(TabBar, "SETTINGS", UDim2.new(1 / 3, -4, 1, 0), UDim2.new(1 / 3, 2, 0, 0))
-local AimTab = makeButton(TabBar, "AIM", UDim2.new(1 / 3, -4, 1, 0), UDim2.new(2 / 3, 4, 0, 0))
-
+-- Pages
 local Pages = {}
 local function makePage(name)
     local page = Instance.new("ScrollingFrame")
     page.Name = name
-    page.Size = UDim2.new(1, -20, 1, -101)
-    page.Position = UDim2.new(0, 10, 0, 94)
+    page.Size = UDim2.new(1, -20, 1, -(HEADER_H + 56 + 34))
+    page.Position = UDim2.new(0, 10, 0, HEADER_H + 56)
     page.BackgroundTransparency = 1
     page.BorderSizePixel = 0
-    page.ScrollBarThickness = 3
-    page.ScrollBarImageColor3 = Color3.fromRGB(110, 135, 155)
+    page.ScrollBarThickness = 2
+    page.ScrollBarImageColor3 = Theme.Accent
     page.CanvasSize = UDim2.new(0, 0, 0, 0)
     page.AutomaticCanvasSize = Enum.AutomaticSize.Y
     page.Visible = false
     page.ZIndex = 5
     page.Parent = Main
     local layout = Instance.new("UIListLayout")
-    layout.Padding = UDim.new(0, 7)
+    layout.Padding = UDim.new(0, 8)
     layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Parent = page
+    local pad = Instance.new("UIPadding")
+    pad.PaddingBottom = UDim.new(0, 6)
+    pad.Parent = page
     Pages[name] = page
     return page
 end
@@ -309,94 +429,6 @@ local PageByTab = {
     SETTINGS = SettingsPage,
     AIM = AimPage
 }
-local TabButtons = {
-    MAIN = MainTab,
-    SETTINGS = SettingsTab,
-    AIM = AimTab
-}
-
-local function section(parent, text)
-    local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(1, -4, 0, 24)
-    label.BackgroundTransparency = 1
-    label.Text = "  " .. text
-    label.TextColor3 = Color3.fromRGB(145, 175, 200)
-    label.TextSize = 11
-    label.TextXAlignment = Enum.TextXAlignment.Left
-    label.Font = Enum.Font.GothamBold
-    label.ZIndex = 6
-    label.Parent = parent
-    return label
-end
-
-local function actionRow(parent, title, description, callback)
-    local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, -3, 0, description and 55 or 42)
-    row.BackgroundColor3 = Color3.fromRGB(29, 37, 47)
-    row.BackgroundTransparency = 0.08
-    row.BorderSizePixel = 0
-    row.ZIndex = 6
-    row.Parent = parent
-    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
-
-    local name = Instance.new("TextLabel")
-    name.Size = UDim2.new(1, -105, 0, description and 25 or 42)
-    name.Position = UDim2.new(0, 10, 0, 0)
-    name.BackgroundTransparency = 1
-    name.Text = title
-    name.TextColor3 = Color3.fromRGB(235, 241, 247)
-    name.TextSize = 12
-    name.TextXAlignment = Enum.TextXAlignment.Left
-    name.Font = Enum.Font.GothamSemibold
-    name.ZIndex = 7
-    name.Parent = row
-
-    if description then
-        name.Position = UDim2.new(0, 10, 0, 4)
-        name.Size = UDim2.new(1, -105, 0, 20)
-        local desc = Instance.new("TextLabel")
-        desc.Size = UDim2.new(1, -105, 0, 20)
-        desc.Position = UDim2.new(0, 10, 0, 27)
-        desc.BackgroundTransparency = 1
-        desc.Text = description
-        desc.TextColor3 = Color3.fromRGB(145, 160, 175)
-        desc.TextSize = 9
-        desc.TextXAlignment = Enum.TextXAlignment.Left
-        desc.Font = Enum.Font.Gotham
-        desc.ZIndex = 7
-        desc.Parent = row
-    end
-
-    local button = makeButton(row, "ON", UDim2.fromOffset(76, 29), UDim2.new(1, -86, 0.5, -14), 8)
-    button.MouseButton1Click:Connect(callback)
-    return button
-end
-
-local function refreshToggle(button, enabled)
-    button.Text = enabled and "ON" or "OFF"
-    button.BackgroundColor3 = enabled and Color3.fromRGB(38, 105, 75) or Color3.fromRGB(75, 55, 58)
-end
-
-local function refreshAllToggles()
-    for key, button in pairs(ToggleButtons) do
-        if button and button.Parent then
-            refreshToggle(button, Config[key])
-        end
-    end
-end
-
-local function addToggle(parent, title, description, key, callback)
-    local button
-    button = actionRow(parent, title, description, function()
-        Config[key] = not Config[key]
-        refreshToggle(button, Config[key])
-        if callback then callback(Config[key]) end
-        if Config.AutoSave then saveConfig() end
-    end)
-    ToggleButtons[key] = button
-    refreshToggle(button, Config[key])
-    return button
-end
 
 -- Shows only the current tab's page (and hides everything when collapsed)
 local function showTab(tab)
@@ -405,13 +437,188 @@ local function showTab(tab)
         page.Visible = (not Collapsed) and name == tab
     end
     for name, button in pairs(TabButtons) do
-        button.BackgroundColor3 = name == tab and Color3.fromRGB(65, 91, 112) or Color3.fromRGB(42, 53, 66)
+        TweenService:Create(button, TweenInfo.new(0.2), {
+            TextColor3 = name == tab and Color3.fromRGB(10, 14, 20) or Theme.Muted
+        }):Play()
+    end
+    TweenService:Create(
+        TabIndicator,
+        TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+        {Position = UDim2.new((TabIndex[tab] - 1) / 3, 2, 0, 3)}
+    ):Play()
+end
+
+for name, button in pairs(TabButtons) do
+    button.MouseButton1Click:Connect(function() showTab(name) end)
+end
+
+-- Section title
+local function section(parent, text)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, -4, 0, 22)
+    frame.BackgroundTransparency = 1
+    frame.ZIndex = 6
+    frame.Parent = parent
+
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.fromOffset(3, 12)
+    bar.Position = UDim2.new(0, 4, 0.5, -6)
+    bar.BackgroundColor3 = Color3.new(1, 1, 1)
+    bar.BorderSizePixel = 0
+    bar.ZIndex = 7
+    bar.Parent = frame
+    addCorner(bar, 2)
+    accentGradient(bar, 90)
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -20, 1, 0)
+    label.Position = UDim2.new(0, 16, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Theme.Accent
+    label.TextSize = 10
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Font = Enum.Font.GothamBold
+    label.ZIndex = 7
+    label.Parent = frame
+    return frame
+end
+
+local function makeCardBase(instance, height)
+    instance.Size = UDim2.new(1, -4, 0, height)
+    instance.BackgroundColor3 = Theme.Card
+    instance.BackgroundTransparency = 0.04
+    instance.BorderSizePixel = 0
+    instance.ZIndex = 6
+    addCorner(instance, 11)
+    addStroke(instance, Theme.Stroke, 1, 0.4)
+end
+
+local function cardLabels(row, title, description, rightMargin)
+    local name = Instance.new("TextLabel")
+    name.BackgroundTransparency = 1
+    name.Text = title
+    name.TextColor3 = Theme.Text
+    name.TextSize = 13
+    name.TextXAlignment = Enum.TextXAlignment.Left
+    name.TextTruncate = Enum.TextTruncate.AtEnd
+    name.Font = Enum.Font.GothamSemibold
+    name.ZIndex = 7
+    name.Parent = row
+
+    if description then
+        name.Position = UDim2.new(0, 14, 0, 9)
+        name.Size = UDim2.new(1, -rightMargin, 0, 18)
+        local desc = Instance.new("TextLabel")
+        desc.Size = UDim2.new(1, -rightMargin, 0, 16)
+        desc.Position = UDim2.new(0, 14, 0, 28)
+        desc.BackgroundTransparency = 1
+        desc.Text = description
+        desc.TextColor3 = Theme.Muted
+        desc.TextSize = 10
+        desc.TextXAlignment = Enum.TextXAlignment.Left
+        desc.TextTruncate = Enum.TextTruncate.AtEnd
+        desc.Font = Enum.Font.Gotham
+        desc.ZIndex = 7
+        desc.Parent = row
+    else
+        name.Position = UDim2.new(0, 14, 0, 0)
+        name.Size = UDim2.new(1, -rightMargin, 1, 0)
     end
 end
 
-MainTab.MouseButton1Click:Connect(function() showTab("MAIN") end)
-SettingsTab.MouseButton1Click:Connect(function() showTab("SETTINGS") end)
-AimTab.MouseButton1Click:Connect(function() showTab("AIM") end)
+-- Action row: card with a small button on the right
+local function actionRow(parent, title, label, callback, danger)
+    local row = Instance.new("Frame")
+    makeCardBase(row, 46)
+    row.Parent = parent
+    cardLabels(row, title, nil, 120)
+
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.fromOffset(86, 30)
+    button.Position = UDim2.new(1, -98, 0.5, -15)
+    button.BackgroundColor3 = danger and Color3.fromRGB(62, 34, 42) or Color3.fromRGB(32, 52, 72)
+    button.AutoButtonColor = false
+    button.Text = label
+    button.TextColor3 = danger and Theme.Danger or Theme.Accent
+    button.TextSize = 11
+    button.Font = Enum.Font.GothamBold
+    button.ZIndex = 8
+    button.Parent = row
+    addCorner(button, 8)
+    addStroke(button, danger and Theme.Danger or Theme.Accent, 1, 0.55)
+    pressable(button, 0.94)
+    button.MouseButton1Click:Connect(callback)
+    return button
+end
+
+local function addAction(parent, title, label, callback, danger)
+    return actionRow(parent, title, label, function() callback() end, danger)
+end
+
+-- Switch visuals (the switch is a Frame inside the card)
+local function refreshToggle(switch, enabled, instant)
+    local knob = switch:FindFirstChild("Knob")
+    local color = enabled and Theme.SwitchOn or Theme.SwitchOff
+    local position = enabled and UDim2.new(1, -23, 0.5, -10) or UDim2.new(0, 3, 0.5, -10)
+    if instant then
+        switch.BackgroundColor3 = color
+        if knob then knob.Position = position end
+    else
+        local info = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+        TweenService:Create(switch, info, {BackgroundColor3 = color}):Play()
+        if knob then TweenService:Create(knob, info, {Position = position}):Play() end
+    end
+end
+
+local function refreshAllToggles()
+    for key, switch in pairs(ToggleButtons) do
+        if switch and switch.Parent then
+            refreshToggle(switch, Config[key], true)
+        end
+    end
+end
+
+-- Toggle row: the whole card is tappable
+local function addToggle(parent, title, description, key, callback)
+    local row = Instance.new("TextButton")
+    makeCardBase(row, description and 58 or 46)
+    row.AutoButtonColor = false
+    row.Text = ""
+    row.Parent = parent
+    cardLabels(row, title, description, 80)
+    pressable(row, 0.985)
+
+    local switch = Instance.new("Frame")
+    switch.Size = UDim2.fromOffset(46, 26)
+    switch.Position = UDim2.new(1, -60, 0.5, -13)
+    switch.BackgroundColor3 = Theme.SwitchOff
+    switch.BorderSizePixel = 0
+    switch.ZIndex = 8
+    switch.Parent = row
+    addCorner(switch, 13)
+
+    local knob = Instance.new("Frame")
+    knob.Name = "Knob"
+    knob.Size = UDim2.fromOffset(20, 20)
+    knob.Position = UDim2.new(0, 3, 0.5, -10)
+    knob.BackgroundColor3 = Color3.fromRGB(245, 249, 253)
+    knob.BorderSizePixel = 0
+    knob.ZIndex = 9
+    knob.Parent = switch
+    addCorner(knob, 10)
+
+    ToggleButtons[key] = switch
+    refreshToggle(switch, Config[key], true)
+
+    row.MouseButton1Click:Connect(function()
+        Config[key] = not Config[key]
+        refreshToggle(switch, Config[key])
+        if callback then callback(Config[key]) end
+        if Config.AutoSave then saveConfig() end
+    end)
+    return switch
+end
 
 -- ROLE ESP
 section(MainPage, "PLAYER ESP")
@@ -545,20 +752,24 @@ section(AimPage, "STATUS")
 
 local function statusRow(parent, title)
     local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, -3, 0, 36)
-    row.BackgroundColor3 = Color3.fromRGB(29, 37, 47)
-    row.BackgroundTransparency = 0.08
-    row.BorderSizePixel = 0
-    row.ZIndex = 6
+    makeCardBase(row, 40)
     row.Parent = parent
-    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+
+    local dot = Instance.new("Frame")
+    dot.Size = UDim2.fromOffset(8, 8)
+    dot.Position = UDim2.new(0, 14, 0.5, -4)
+    dot.BackgroundColor3 = Theme.Muted
+    dot.BorderSizePixel = 0
+    dot.ZIndex = 7
+    dot.Parent = row
+    addCorner(dot, 4)
 
     local name = Instance.new("TextLabel")
-    name.Size = UDim2.new(0.42, 0, 1, 0)
-    name.Position = UDim2.new(0, 10, 0, 0)
+    name.Size = UDim2.new(0.4, 0, 1, 0)
+    name.Position = UDim2.new(0, 30, 0, 0)
     name.BackgroundTransparency = 1
     name.Text = title
-    name.TextColor3 = Color3.fromRGB(235, 241, 247)
+    name.TextColor3 = Theme.Text
     name.TextSize = 12
     name.TextXAlignment = Enum.TextXAlignment.Left
     name.Font = Enum.Font.GothamSemibold
@@ -566,17 +777,19 @@ local function statusRow(parent, title)
     name.Parent = row
 
     local value = Instance.new("TextLabel")
-    value.Size = UDim2.new(0.58, -18, 1, 0)
-    value.Position = UDim2.new(0.42, 4, 0, 0)
+    value.Size = UDim2.new(0.6, -42, 1, 0)
+    value.Position = UDim2.new(0.4, 22, 0, 0)
     value.BackgroundTransparency = 1
     value.Text = "--"
-    value.TextColor3 = Color3.fromRGB(145, 160, 175)
+    value.TextColor3 = Theme.Muted
     value.TextSize = 11
     value.TextXAlignment = Enum.TextXAlignment.Right
     value.TextTruncate = Enum.TextTruncate.AtEnd
     value.Font = Enum.Font.GothamBold
     value.ZIndex = 7
     value.Parent = row
+
+    StatusDots[value] = dot
     return value
 end
 
@@ -584,14 +797,16 @@ local RoleStatus = statusRow(AimPage, "Role")
 local GunStatus = statusRow(AimPage, "Revolver")
 local MurdererStatus = statusRow(AimPage, "Murderer")
 
-local StatusGood = Color3.fromRGB(95, 220, 145)
-local StatusBad = Color3.fromRGB(235, 95, 95)
-local StatusNeutral = Color3.fromRGB(145, 160, 175)
-local StatusWarn = Color3.fromRGB(240, 200, 90)
+local StatusGood = Theme.Good
+local StatusBad = Theme.Danger
+local StatusNeutral = Theme.Muted
+local StatusWarn = Theme.Warn
 
 local function setStatus(label, text, color)
     if label.Text ~= text then label.Text = text end
     if label.TextColor3 ~= color then label.TextColor3 = color end
+    local dot = StatusDots[label]
+    if dot and dot.BackgroundColor3 ~= color then dot.BackgroundColor3 = color end
 end
 
 local function hasTool(player, toolName)
@@ -775,25 +990,17 @@ end))
 
 -- SETTINGS
 section(SettingsPage, "MENU")
-addToggle(SettingsPage, "Fog Animation", "Движение тумана на фоне", "Fog", function(on)
-    for _, item in ipairs(FogLayers) do
-        if on then item.Tween:Play() else item.Tween:Cancel() end
-    end
+addToggle(SettingsPage, "Fog Animation", "Движение тумана на фоне", "Fog", function()
+    applyAnimations()
 end)
-addToggle(SettingsPage, "Storm Animation", "Вращение значка торнадо", "Storm", function(on)
-    if on then StormTween:Play() else StormTween:Cancel(); Tornado.Rotation = 0 end
+addToggle(SettingsPage, "Storm Animation", "Вращение значка торнадо", "Storm", function()
+    applyAnimations()
 end)
 
 addToggle(SettingsPage, "Lock Menu", "Отключить перемещение меню", "LockMenu")
 addToggle(SettingsPage, "Show FPS", "Показывать FPS внизу меню", "ShowFPS")
 addToggle(SettingsPage, "Show Ping", "Показывать сетевой пинг", "ShowPing")
 addToggle(SettingsPage, "Auto Save", "Сохранять настройки при изменении", "AutoSave")
-
-local function addAction(parent, title, label, callback)
-    local button = actionRow(parent, title, nil, function() callback() end)
-    button.Text = label
-    return button
-end
 
 addAction(SettingsPage, "Menu Transparency", "CHANGE", function()
     local values = {0, 0.05, 0.15, 0.25, 0.35}
@@ -824,7 +1031,7 @@ addAction(SettingsPage, "UI Scale", "CHANGE", function()
 end)
 
 addAction(SettingsPage, "Recenter Menu", "RESET", function()
-    Main.Position = UDim2.new(0.5, -155, 0.5, -195)
+    Main.Position = UDim2.new(0.5, -WINDOW_W / 2, 0.5, -WINDOW_H / 2)
     notify("Меню перемещено в центр")
 end)
 
@@ -836,6 +1043,7 @@ addToggle(SettingsPage, "Anti AFK", "Попытка предотвратить A
     end
 end)
 
+section(SettingsPage, "CONFIG")
 addAction(SettingsPage, "Save Config", "SAVE", saveConfig)
 addAction(SettingsPage, "Load Config", "LOAD", function()
     loadConfig(false)
@@ -843,11 +1051,7 @@ addAction(SettingsPage, "Load Config", "LOAD", function()
     Scale.Scale = Config.Scale
 
     refreshAllToggles()
-
-    for _, item in ipairs(FogLayers) do
-        if Config.Fog then item.Tween:Play() else item.Tween:Cancel() end
-    end
-    if Config.Storm then StormTween:Play() else StormTween:Cancel() end
+    applyAnimations()
     refreshAll()
 end)
 
@@ -859,15 +1063,11 @@ addAction(SettingsPage, "Reset Config", "RESET", function()
     Scale.Scale = Config.Scale
 
     refreshAllToggles()
-
-    for _, item in ipairs(FogLayers) do
-        if Config.Fog then item.Tween:Play() else item.Tween:Cancel() end
-    end
-    if Config.Storm then StormTween:Play() else StormTween:Cancel() end
+    applyAnimations()
     refreshAll()
     notify("Настройки сброшены")
     if Config.AutoSave then saveConfig() end
-end)
+end, true)
 
 addAction(SettingsPage, "Unload Script", "UNLOAD", function()
     Unloaded = true
@@ -882,17 +1082,28 @@ addAction(SettingsPage, "Unload Script", "UNLOAD", function()
         pcall(function() item.Tween:Cancel() end)
     end
     pcall(function() StormTween:Cancel() end)
+    pcall(function() StrokeTween:Cancel() end)
     Gui:Destroy()
-end)
+end, true)
+
+-- Footer
+local FooterLine = Instance.new("Frame")
+FooterLine.Size = UDim2.new(1, -24, 0, 1)
+FooterLine.Position = UDim2.new(0, 12, 1, -28)
+FooterLine.BackgroundColor3 = Theme.Stroke
+FooterLine.BackgroundTransparency = 0.5
+FooterLine.BorderSizePixel = 0
+FooterLine.ZIndex = 6
+FooterLine.Parent = Main
 
 local Status = Instance.new("TextLabel")
-Status.Size = UDim2.new(1, -20, 0, 18)
-Status.Position = UDim2.new(0, 10, 1, -21)
+Status.Size = UDim2.new(1, -20, 0, 20)
+Status.Position = UDim2.new(0, 10, 1, -25)
 Status.BackgroundTransparency = 1
 Status.Text = "TORNADO HUB  •  FPS: --  •  PING: --"
-Status.TextColor3 = Color3.fromRGB(145, 165, 185)
-Status.TextSize = 9
-Status.Font = Enum.Font.Gotham
+Status.TextColor3 = Theme.Muted
+Status.TextSize = 10
+Status.Font = Enum.Font.GothamMedium
 Status.TextXAlignment = Enum.TextXAlignment.Center
 Status.ZIndex = 6
 Status.Parent = Main
@@ -932,11 +1143,12 @@ CollapseButton.MouseButton1Click:Connect(function()
     CollapseButton.Text = Collapsed and "+" or "—"
     TabBar.Visible = not Collapsed
     Status.Visible = not Collapsed
+    FooterLine.Visible = not Collapsed
     showTab(CurrentTab)
 
     Main:TweenSize(
-        Collapsed and UDim2.fromOffset(310, 45)
-        or UDim2.fromOffset(310, 390),
+        Collapsed and UDim2.fromOffset(WINDOW_W, HEADER_H)
+        or UDim2.fromOffset(WINDOW_W, WINDOW_H),
         Enum.EasingDirection.Out,
         Enum.EasingStyle.Quad,
         0.18,
@@ -1014,4 +1226,13 @@ end
 
 showTab("MAIN")
 refreshAll()
+
+-- Opening animation
+Scale.Scale = Config.Scale * 0.9
+TweenService:Create(
+    Scale,
+    TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+    {Scale = Config.Scale}
+):Play()
+
 notify("TORNADO HUB загружен")
