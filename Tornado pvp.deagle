@@ -1,11 +1,13 @@
 
 --[[
-    TORNADO TEST HUB v1.2
-    Только для собственной тестовой игры Roblox.
+    TORNADO TEST HUB v1.3
+    Для собственной тестовой игры Roblox.
+    LocalScript в StarterPlayerScripts.
 ]]
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -13,7 +15,7 @@ local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 local Settings = {
     ESP = false,
     AutoShoot = false,
-    ShootDelay = 0.3
+    ShootDelay = 0.1
 }
 
 local Highlights = {}
@@ -66,7 +68,7 @@ Close.Parent = Main
 
 Instance.new("UICorner", Close).CornerRadius = UDim.new(0, 7)
 
--- TOGGLES
+-- TOGGLE BUTTON
 local function makeToggle(text, y, callback)
     local button = Instance.new("TextButton")
     button.Size = UDim2.new(1, -24, 0, 43)
@@ -233,7 +235,12 @@ local function setAutoShoot(enabled)
 
     autoShootConnection = RunService.Heartbeat:Connect(function()
         if not Settings.AutoShoot then return end
-        if os.clock() - lastShot < Settings.ShootDelay then return end
+
+        local delay = math.clamp(Settings.ShootDelay, 0, 0.5)
+
+        if os.clock() - lastShot < delay then
+            return
+        end
 
         local target = getTargetUnderCrosshair()
         if not target then return end
@@ -243,13 +250,14 @@ local function setAutoShoot(enabled)
 
         lastShot = os.clock()
 
+        -- Для собственного тестового оружия.
         pcall(function()
             tool:Activate()
         end)
     end)
 end
 
--- КНОПКИ
+-- MENU BUTTONS
 makeToggle("PLAYER ESP", 55, function(value)
     Settings.ESP = value
     updateESP()
@@ -261,13 +269,13 @@ local Info = Instance.new("TextLabel")
 Info.Size = UDim2.new(1, -24, 0, 25)
 Info.Position = UDim2.fromOffset(12, 165)
 Info.BackgroundTransparency = 1
-Info.Text = "TEST BUILD  |  v1.2"
+Info.Text = "TEST BUILD | v1.3"
 Info.TextColor3 = Color3.fromRGB(140, 140, 155)
 Info.Font = Enum.Font.Gotham
 Info.TextSize = 11
 Info.Parent = Main
 
--- СВЁРНУТАЯ КНОПКА
+-- COLLAPSED BUTTON
 local Reopen = Instance.new("TextButton")
 Reopen.Size = UDim2.fromOffset(105, 38)
 Reopen.Position = UDim2.new(0, 15, 0.5, 0)
@@ -278,19 +286,79 @@ Reopen.Font = Enum.Font.GothamBold
 Reopen.TextSize = 13
 Reopen.Visible = false
 Reopen.Active = true
-Reopen.Draggable = true
 Reopen.Parent = Gui
 
 Instance.new("UICorner", Reopen).CornerRadius = UDim.new(0, 9)
 
+-- DRAG AND TAP
+local dragging = false
+local moved = false
+local dragStart
+local startPosition
+local activeInput
+
+Reopen.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+
+        dragging = true
+        moved = false
+        activeInput = input
+        dragStart = input.Position
+        startPosition = Reopen.Position
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if not dragging then return end
+
+    local mouseMove =
+        activeInput.UserInputType == Enum.UserInputType.MouseButton1
+        and input.UserInputType == Enum.UserInputType.MouseMovement
+
+    local touchMove = input == activeInput
+
+    if mouseMove or touchMove then
+        local delta = input.Position - dragStart
+
+        if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
+            moved = true
+        end
+
+        Reopen.Position = UDim2.new(
+            startPosition.X.Scale,
+            startPosition.X.Offset + delta.X,
+            startPosition.Y.Scale,
+            startPosition.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if not dragging then return end
+
+    local mouseEnd =
+        activeInput.UserInputType == Enum.UserInputType.MouseButton1
+        and input.UserInputType == Enum.UserInputType.MouseButton1
+
+    local touchEnd = input == activeInput
+
+    if mouseEnd or touchEnd then
+        dragging = false
+
+        if not moved then
+            Main.Visible = true
+            Reopen.Visible = false
+        end
+
+        activeInput = nil
+    end
+end)
+
+-- CLOSE MENU
 Close.Activated:Connect(function()
     Main.Visible = false
     Reopen.Visible = true
 end)
 
-Reopen.Activated:Connect(function()
-    Main.Visible = true
-    Reopen.Visible = false
-end)
-
-print("Tornado Test Hub v1.2 loaded")
+print("Tornado Test Hub v1.3 loaded")
