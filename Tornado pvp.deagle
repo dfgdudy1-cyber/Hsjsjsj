@@ -1,98 +1,293 @@
 
--- TORNADO PVP
--- OpenSE Edition
--- Local test environment
+--[[
+    TORNADO TEST HUB
+    Только для собственной тестовой игры Roblox.
+    Установить как LocalScript в StarterPlayerScripts.
+]]
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
 local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
 local Settings = {
-    ESP = true,
-    Skeleton = false,
-    AutoShoot = false
+    ESP = false,
+    AutoShoot = false,
+    ShootDelay = 0.3
 }
 
-local GUI = Instance.new("ScreenGui")
-GUI.Name = "TornadoPvP"
-GUI.ResetOnSpawn = false
+local Highlights = {}
+local Connections = {}
 
-local Frame = Instance.new("Frame")
-Frame.Size = UDim2.fromOffset(220, 190)
-Frame.Position = UDim2.new(0.5, -110, 0.5, -95)
-Frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-Frame.Parent = GUI
+-- GUI
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "TornadoTestHub"
+Gui.ResetOnSpawn = false
+Gui.Parent = PlayerGui
 
-local Layout = Instance.new("UIListLayout")
-Layout.Padding = UDim.new(0, 6)
-Layout.Parent = Frame
+local Main = Instance.new("Frame")
+Main.Size = UDim2.fromOffset(260, 220)
+Main.Position = UDim2.new(0.5, -130, 0.5, -110)
+Main.BackgroundColor3 = Color3.fromRGB(18, 18, 23)
+Main.BorderSizePixel = 0
+Main.Active = true
+Main.Draggable = true
+Main.Parent = Gui
 
-local function createButton(name, setting)
-    local button = Instance.new("TextButton")
-    button.Size = UDim2.new(1, -12, 0, 40)
-    button.Position = UDim2.fromOffset(6, 0)
-    button.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-    button.TextColor3 = Color3.new(1, 1, 1)
-    button.TextSize = 15
-    button.Parent = Frame
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 12)
+Corner.Parent = Main
 
-    local function refresh()
-        button.Text = name .. ": " ..
-            (Settings[setting] and "ON" or "OFF")
-    end
+local Stroke = Instance.new("UIStroke")
+Stroke.Color = Color3.fromRGB(75, 75, 95)
+Stroke.Thickness = 1
+Stroke.Parent = Main
 
-    button.MouseButton1Click:Connect(function()
-        Settings[setting] = not Settings[setting]
-        refresh()
-    end)
-
-    refresh()
-end
-
-createButton("Player ESP", "ESP")
-createButton("Skeleton ESP", "Skeleton")
-createButton("Auto Shoot", "AutoShoot")
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -45, 0, 42)
+Title.Position = UDim2.fromOffset(12, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "TORNADO HUB"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 17
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Main
 
 local Close = Instance.new("TextButton")
-Close.Size = UDim2.new(1, -12, 0, 30)
-Close.Text = "CLOSE MENU"
-Close.Parent = Frame
+Close.Size = UDim2.fromOffset(32, 30)
+Close.Position = UDim2.new(1, -40, 0, 6)
+Close.BackgroundColor3 = Color3.fromRGB(145, 45, 45)
+Close.Text = "X"
+Close.TextColor3 = Color3.new(1, 1, 1)
+Close.Font = Enum.Font.GothamBold
+Close.TextSize = 14
+Close.Parent = Main
 
-Close.MouseButton1Click:Connect(function()
-    Frame.Visible = false
-end)
+Instance.new("UICorner", Close).CornerRadius = UDim.new(0, 7)
 
-GUI.Parent = LocalPlayer:WaitForChild("PlayerGui")
+local function makeToggle(text, y, callback)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, -24, 0, 43)
+    button.Position = UDim2.fromOffset(12, y)
+    button.BackgroundColor3 = Color3.fromRGB(42, 42, 51)
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.Font = Enum.Font.GothamSemibold
+    button.TextSize = 14
+    button.Parent = Main
 
--- ESP for your own test environment
-local function addESP(player)
-    if player == LocalPlayer then return end
+    Instance.new("UICorner", button).CornerRadius = UDim.new(0, 8)
 
-    local function apply(character)
-        if not Settings.ESP then return end
+    local enabled = false
 
-        local old = character:FindFirstChild("TornadoHighlight")
-        if old then old:Destroy() end
-
-        local highlight = Instance.new("Highlight")
-        highlight.Name = "TornadoHighlight"
-        highlight.Adornee = character
-        highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-        highlight.FillColor = Color3.fromRGB(255, 0, 0)
-        highlight.OutlineColor = Color3.new(1, 1, 1)
-        highlight.Parent = character
+    local function update()
+        button.Text = text .. "  [" .. (enabled and "ON" or "OFF") .. "]"
+        button.BackgroundColor3 = enabled
+            and Color3.fromRGB(30, 115, 75)
+            or Color3.fromRGB(42, 42, 51)
     end
 
-    if player.Character then
-        apply(player.Character)
+    button.Activated:Connect(function()
+        enabled = not enabled
+        update()
+        callback(enabled)
+    end)
+
+    update()
+    return button
+end
+
+-- ESP
+local function removeHighlight(player)
+    if Highlights[player] then
+        Highlights[player]:Destroy()
+        Highlights[player] = nil
+    end
+end
+
+local function addHighlight(player)
+    removeHighlight(player)
+
+    if not Settings.ESP or player == LocalPlayer then
+        return
     end
 
-    player.CharacterAdded:Connect(apply)
+    local character = player.Character
+    if not character then return end
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "TornadoPlayerESP"
+    highlight.FillColor = Color3.fromRGB(255, 55, 55)
+    highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+    highlight.FillTransparency = 0.65
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Adornee = character
+    highlight.Parent = character
+
+    Highlights[player] = highlight
+end
+
+local function updateESP()
+    for _, player in ipairs(Players:GetPlayers()) do
+        if Settings.ESP then
+            addHighlight(player)
+        else
+            removeHighlight(player)
+        end
+    end
 end
 
 for _, player in ipairs(Players:GetPlayers()) do
-    addESP(player)
+    if player ~= LocalPlayer then
+        Connections[player] = player.CharacterAdded:Connect(function()
+            task.wait(0.5)
+            addHighlight(player)
+        end)
+    end
 end
 
-Players.PlayerAdded:Connect(addESP)
+Players.PlayerAdded:Connect(function(player)
+    Connections[player] = player.CharacterAdded:Connect(function()
+        task.wait(0.5)
+        addHighlight(player)
+    end)
+    task.wait(0.5)
+    addHighlight(player)
+end)
 
-print("TORNADO PVP loaded")
+Players.PlayerRemoving:Connect(function(player)
+    removeHighlight(player)
+    if Connections[player] then
+        Connections[player]:Disconnect()
+        Connections[player] = nil
+    end
+end)
+
+-- AUTO SHOOT: собственная тестовая игра
+local lastShot = 0
+
+local function getTargetUnderCrosshair()
+    local camera = workspace.CurrentCamera
+    if not camera then return nil end
+
+    local size = camera.ViewportSize
+    local ray = camera:ViewportPointToRay(size.X / 2, size.Y / 2)
+
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {
+        LocalPlayer.Character
+    }
+
+    local result = workspace:Raycast(
+        ray.Origin,
+        ray.Direction * 1000,
+        params
+    )
+
+    if not result then return nil end
+
+    local model = result.Instance:FindFirstAncestorOfClass("Model")
+    if not model then return nil end
+
+    local humanoid = model:FindFirstChildOfClass("Humanoid")
+    if not humanoid or humanoid.Health <= 0 then return nil end
+
+    local player = Players:GetPlayerFromCharacter(model)
+    if not player or player == LocalPlayer then return nil end
+
+    return player
+end
+
+local function getEquippedTool()
+    local character = LocalPlayer.Character
+    if not character then return nil end
+
+    for _, object in ipairs(character:GetChildren()) do
+        if object:IsA("Tool") then
+            return object
+        end
+    end
+
+    return nil
+end
+
+local autoShootConnection
+
+local function setAutoShoot(enabled)
+    Settings.AutoShoot = enabled
+
+    if autoShootConnection then
+        autoShootConnection:Disconnect()
+        autoShootConnection = nil
+    end
+
+    if not enabled then return end
+
+    autoShootConnection = RunService.Heartbeat:Connect(function()
+        if not Settings.AutoShoot then return end
+
+        if os.clock() - lastShot < Settings.ShootDelay then
+            return
+        end
+
+        local target = getTargetUnderCrosshair()
+        if not target then return end
+
+        local tool = getEquippedTool()
+        if not tool then return end
+
+        lastShot = os.clock()
+
+        -- Активирует оружие в собственной тестовой игре.
+        -- Сам Tool должен иметь рабочую систему выстрела.
+        pcall(function()
+            tool:Activate()
+        end)
+    end)
+end
+
+-- КНОПКИ
+makeToggle("PLAYER ESP", 55, function(value)
+    Settings.ESP = value
+    updateESP()
+end)
+
+makeToggle("AUTO SHOOT", 107, setAutoShoot)
+
+local Info = Instance.new("TextLabel")
+Info.Size = UDim2.new(1, -24, 0, 30)
+Info.Position = UDim2.fromOffset(12, 165)
+Info.BackgroundTransparency = 1
+Info.Text = "TEST BUILD  |  v1.0"
+Info.TextColor3 = Color3.fromRGB(140, 140, 155)
+Info.Font = Enum.Font.Gotham
+Info.TextSize = 11
+Info.Parent = Main
+
+-- ЗАКРЫТИЕ И ПОВТОРНОЕ ОТКРЫТИЕ
+local Reopen = Instance.new("TextButton")
+Reopen.Size = UDim2.fromOffset(105, 38)
+Reopen.Position = UDim2.new(0, 15, 0.5, 0)
+Reopen.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
+Reopen.Text = "TORNADO"
+Reopen.TextColor3 = Color3.new(1, 1, 1)
+Reopen.Font = Enum.Font.GothamBold
+Reopen.TextSize = 13
+Reopen.Visible = false
+Reopen.Parent = Gui
+
+Instance.new("UICorner", Reopen).CornerRadius = UDim.new(0, 9)
+
+Close.Activated:Connect(function()
+    Main.Visible = false
+    Reopen.Visible = true
+end)
+
+Reopen.Activated:Connect(function()
+    Main.Visible = true
+    Reopen.Visible = false
+end)
+
+print("Tornado Test Hub loaded")
