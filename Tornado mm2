@@ -1,7 +1,6 @@
 -- TORNADO HUB | MM2
--- STORM & FOG EDITION v2.4 (Black & White + ESP+ + Trade Value + Invis)
+-- STORM & FOG EDITION v2.4 (Black & White + ESP+ + Trade Value + Invis Stand)
 -- Delta Mobile
--- Client-side utility UI. Some functions depend on executor support.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,7 +13,6 @@ local Stats = game:GetService("Stats")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
--- Remove previous copy
 local previous = PlayerGui:FindFirstChild("TornadoHub")
 if previous then previous:Destroy() end
 
@@ -46,7 +44,7 @@ local Defaults = {
 local Config = {}
 for k, v in pairs(Defaults) do Config[k] = v end
 
--- [INVIS] central state table (kept as a single combined line as requested)
+-- [INVIS] combined state line
 local invisT = { enabled = false, loc = CFrame.new(), old = false, fling = false, }
 local lastInvisCharacter = nil
 
@@ -64,7 +62,6 @@ local dragStart, startPos
 local fps = 0
 local frameCount, fpsClock = 0, 0
 
--- Forward declarations
 local refreshAll
 local updateGunESP
 local clearGunESP
@@ -146,9 +143,6 @@ end
 
 loadConfig(true)
 
--- ============================================================
--- UI HELPERS
--- ============================================================
 local function addCorner(instance, radius)
     local c = Instance.new("UICorner")
     c.CornerRadius = UDim.new(0, radius)
@@ -217,9 +211,6 @@ local function makeDraggable(handle, frame)
     end))
 end
 
--- ============================================================
--- WINDOW
--- ============================================================
 local WINDOW_W, WINDOW_H, HEADER_H = 320, 420, 54
 
 local Gui = Instance.new("ScreenGui")
@@ -678,9 +669,6 @@ local function addToggle(parent, title, description, key, callback)
     return switch
 end
 
--- ============================================================
--- MAIN TAB: ESP
--- ============================================================
 section(MainPage, "PLAYER ESP")
 addToggle(MainPage, "Role ESP", "Подсветка ролей игроков", "ESP", function()
     refreshAll()
@@ -875,9 +863,6 @@ refreshAll = function()
     end
 end
 
--- ============================================================
--- DROPPED GUN ESP
--- ============================================================
 local GunHighlight, GunTag, LastGunDrop
 
 local function findMapModel()
@@ -910,20 +895,16 @@ updateGunESP = function()
         clearGunESP()
         return
     end
-
     local drop = findGunDrop()
     if not drop or not drop.Parent then
         clearGunESP()
         return
     end
-
     local part = drop:IsA("BasePart") and drop or drop:FindFirstChildWhichIsA("BasePart", true)
-
     if drop ~= LastGunDrop then
         LastGunDrop = drop
         notify("Пистолет выпал!")
     end
-
     if not GunHighlight or GunHighlight.Parent ~= drop then
         if GunHighlight then GunHighlight:Destroy() end
         GunHighlight = Instance.new("Highlight")
@@ -935,7 +916,6 @@ updateGunESP = function()
         GunHighlight.OutlineTransparency = 0
         GunHighlight.Parent = drop
     end
-
     if part then
         if not GunTag or GunTag.Parent ~= part then
             if GunTag then GunTag:Destroy() end
@@ -992,10 +972,6 @@ end
 track(Players.PlayerRemoving:Connect(function(player)
     clearPlayerESP(player)
 end))
-
--- ============================================================
--- AIM: AUTO SHOT MURDERER
--- ============================================================
 section(AimPage, "AUTO SHOT")
 addToggle(AimPage, "Auto Shot Murderer", "Авто-выстрел по Murderer (только Sheriff)", "AutoShot", function(on)
     notify(on and "Auto Shot включён" or "Auto Shot выключен")
@@ -1098,7 +1074,6 @@ local function isPlayerVisible(rootPart, targetPlayer)
     local targetCharacter = targetPlayer.Character
     local targetRoot = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
     if not targetRoot or not LocalPlayer.Character then return false end
-
     aimRayParams.FilterDescendantsInstances = {LocalPlayer.Character}
     local direction = targetRoot.Position - rootPart.Position
     local hit = workspace:Raycast(rootPart.Position, direction, aimRayParams)
@@ -1114,20 +1089,16 @@ local function shootMurderer(character, rootPart, gunTool, murderer)
     local murdererRoot = murdererCharacter and murdererCharacter:FindFirstChild("HumanoidRootPart")
     local murdererHumanoid = murdererCharacter and murdererCharacter:FindFirstChildOfClass("Humanoid")
     if not murdererRoot or not murdererHumanoid then return end
-
     local handle = gunTool:FindFirstChild("Handle")
     local reload = handle and handle:FindFirstChild("Reload")
     if not reload or not reload:IsA("Sound") or reload.Playing then return end
-
     local shootEvent = gunTool:FindFirstChild("Shoot")
     if not shootEvent or not shootEvent:IsA("RemoteEvent") then return end
-
     local velocity = murdererRoot.AssemblyLinearVelocity
     local moveDirection = murdererHumanoid.MoveDirection
     local predictedPosition = murdererRoot.Position
         + (velocity * Vector3.new(0, 0.5, 0)) * (2.8 / 15)
         + moveDirection * 2.8
-
     local originCFrame
     local gunShoulder = rootPart:FindFirstChild("GunShoulderAttachment")
     if gunShoulder and gunShoulder:IsA("Attachment") then
@@ -1135,7 +1106,6 @@ local function shootMurderer(character, rootPart, gunTool, murderer)
     else
         originCFrame = rootPart.CFrame
     end
-
     pcall(function()
         shootEvent:FireServer(originCFrame, CFrame.new(predictedPosition))
     end)
@@ -1145,31 +1115,25 @@ local function aimStep()
     local now = os.clock()
     local tabVisible = (not Collapsed) and CurrentTab == "AIM"
     if not Config.AutoShot and not tabVisible then return end
-
     local character = LocalPlayer.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
     local rootPart = character and character:FindFirstChild("HumanoidRootPart")
     local alive = humanoid ~= nil and rootPart ~= nil and humanoid.Health > 0 and isAlive(LocalPlayer)
-
     local role = getLocalRole()
     local isSheriff = role == "Sheriff"
-
     local gunTool = character and character:FindFirstChild("Gun")
     if gunTool and not gunTool:IsA("Tool") then gunTool = nil end
     local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
     local backpackGun = backpack and backpack:FindFirstChild("Gun")
     if backpackGun and not backpackGun:IsA("Tool") then backpackGun = nil end
-
     local murderer, visible
     if alive and isSheriff then
         murderer = findMurderer(rootPart.Position)
         visible = murderer ~= nil and isPlayerVisible(rootPart, murderer)
     end
-
     if tabVisible then
         setStatus(RoleStatus, alive and role or (role .. " (dead)"),
             (alive and isSheriff) and StatusGood or StatusNeutral)
-
         if gunTool then
             setStatus(GunStatus, "Equipped", StatusGood)
         elseif backpackGun then
@@ -1177,7 +1141,6 @@ local function aimStep()
         else
             setStatus(GunStatus, "None", StatusBad)
         end
-
         if not isSheriff then
             setStatus(MurdererStatus, "Sheriff only", StatusNeutral)
         elseif not murderer then
@@ -1188,10 +1151,8 @@ local function aimStep()
             setStatus(MurdererStatus, murderer.Name .. " • hidden", StatusWarn)
         end
     end
-
     if not Config.AutoShot then return end
     if not alive or not isSheriff or not murderer or not visible then return end
-
     if not gunTool then
         if backpackGun and humanoid and now - lastEquip > 0.5 then
             lastEquip = now
@@ -1199,7 +1160,6 @@ local function aimStep()
         end
         return
     end
-
     if now - lastShot < 0.35 then return end
     lastShot = now
     shootMurderer(character, rootPart, gunTool, murderer)
@@ -1216,9 +1176,6 @@ track(RunService.Heartbeat:Connect(function()
     end
 end))
 
--- ============================================================
--- TRADE VALUE
--- ============================================================
 local TRADE_GUIS = {"TradeGUI_Phone", "TradeGUI"}
 local ValueIndex = {}
 local ValueCount = 0
@@ -1284,7 +1241,6 @@ local function fetchAllItems(key)
         local ok2, data = pcall(function() return HttpService:JSONDecode(body) end)
         if not ok2 or type(data) ~= "table" then return nil, "bad response" end
         if data.error then return nil, tostring(data.message or "api error") end
-
         total = tonumber(data.total) or total or 0
         local items = data.items or {}
         for _, item in ipairs(items) do
@@ -1294,13 +1250,11 @@ local function fetchAllItems(key)
                 table.insert(list, {n = item.name, v = value})
             end
         end
-
         offset = offset + 100
         pages = pages + 1
         if #items == 0 then break end
         task.wait(0.35)
     until offset >= (total or 0) or pages >= 20 or Unloaded
-
     return list
 end
 
@@ -1324,13 +1278,11 @@ local function loadValues(force)
                 end
             end
         end
-
         if not force and cacheAge and cacheAge < VALUES_TTL then
             setValuesStatus("Cache • " .. ValueCount, Theme.Good)
             ValuesBusy = false
             return
         end
-
         local key = readKey()
         if not key then
             if ValueCount > 0 then
@@ -1341,14 +1293,12 @@ local function loadValues(force)
             ValuesBusy = false
             return
         end
-
         setValuesStatus("Loading...", Theme.Warn)
         local list, err = fetchAllItems(key)
         if Unloaded then
             ValuesBusy = false
             return
         end
-
         if list and #list > 0 then
             local index, count = buildIndex(list)
             ValueIndex, ValueCount = index, count
@@ -1541,10 +1491,6 @@ updateTradePanel = function()
         VerdictLabel.TextColor3 = VerdictLose
     end
 end
-
--- ============================================================
--- SETTINGS TAB
--- ============================================================
 section(SettingsPage, "MENU")
 addToggle(SettingsPage, "Fog Animation", "Движение тумана на фоне", "Fog", function()
     applyAnimations()
@@ -1600,19 +1546,38 @@ addToggle(SettingsPage, "Anti AFK", "Попытка предотвратить A
     end
 end)
 
--- [INVIS] Invisibility toggle
-addToggle(SettingsPage, "Invisibility", "Скрыть хитбокс (камера фиксируется по позиции)", "Invisible", function(on)
+-- [INVIS] Invisibility toggle: anchors character, lifts camera
+addToggle(SettingsPage, "Invisibility", "Персонаж замирает на месте, камера сверху", "Invisible", function(on)
     invisT.enabled = on
-    if not on and invisT.old then
-        local character = LocalPlayer.Character
-        local hrp = character and character:FindFirstChild("HumanoidRootPart")
-        if hrp and not invisT.fling then
-            pcall(function() hrp.CFrame = invisT.loc end)
+    local character = LocalPlayer.Character
+    local hrp = character and character:FindFirstChild("HumanoidRootPart")
+    local hum = character and character:FindFirstChildOfClass("Humanoid")
+    if on then
+        if hrp and not invisT.old then
+            invisT.loc = hrp.CFrame
+            invisT.old = true
+            invisT.fling = false
+            hrp.Anchored = true
+            hrp.CFrame = invisT.loc
+        end
+        if hum then
+            hum.CameraOffset = Vector3.new(0, 8, 0)
+        end
+        notify("Невидимость ВКЛ — персонаж стоит, камера сверху")
+    else
+        if hrp then
+            hrp.Anchored = false
+            if invisT.old and not invisT.fling then
+                pcall(function() hrp.CFrame = invisT.loc end)
+            end
+        end
+        if hum then
+            hum.CameraOffset = Vector3.new(0, 0, 0)
         end
         invisT.old = false
         invisT.fling = false
+        notify("Невидимость ВЫКЛ")
     end
-    notify(on and "Невидимость включена" or "Невидимость выключена")
 end)
 
 section(SettingsPage, "TRADE VALUE")
@@ -1687,7 +1652,6 @@ addAction(SettingsPage, "Load Config", "LOAD", function()
     loadConfig(false)
     Main.BackgroundTransparency = Config.Transparency
     Scale.Scale = Config.Scale
-
     refreshAllToggles()
     applyAnimations()
     refreshAll()
@@ -1701,7 +1665,6 @@ addAction(SettingsPage, "Reset Config", "RESET", function()
     end
     Main.BackgroundTransparency = Config.Transparency
     Scale.Scale = Config.Scale
-
     refreshAllToggles()
     applyAnimations()
     refreshAll()
@@ -1715,17 +1678,23 @@ addAction(SettingsPage, "Unload Script", "UNLOAD", function()
     Unloaded = true
     Config.AutoShot = false
     Config.Invisible = false
-    -- [INVIS] restore position before unloading
+    -- [INVIS] restore before unload
     if invisT.old then
         local character = LocalPlayer.Character
         local hrp = character and character:FindFirstChild("HumanoidRootPart")
-        if hrp and not invisT.fling then
-            pcall(function() hrp.CFrame = invisT.loc end)
+        local hum = character and character:FindFirstChildOfClass("Humanoid")
+        if hrp then
+            hrp.Anchored = false
+            if not invisT.fling then
+                pcall(function() hrp.CFrame = invisT.loc end)
+            end
+        end
+        if hum then
+            hum.CameraOffset = Vector3.new(0, 0, 0)
         end
         invisT.old = false
         invisT.fling = false
     end
-    invisT.enabled = false
     for _, connection in ipairs(Connections) do
         pcall(function() connection:Disconnect() end)
     end
@@ -1801,7 +1770,6 @@ CollapseButton.MouseButton1Click:Connect(function()
     Status.Visible = not Collapsed
     FooterLine.Visible = not Collapsed
     showTab(CurrentTab)
-
     Main:TweenSize(
         Collapsed and UDim2.fromOffset(WINDOW_W, HEADER_H)
         or UDim2.fromOffset(WINDOW_W, WINDOW_H),
@@ -1812,36 +1780,23 @@ CollapseButton.MouseButton1Click:Connect(function()
     )
 end)
 
--- FPS + ping + [INVIS] camera lock
+-- FPS + ping (без блокировки камеры — невидимость работает через CameraOffset)
 track(RunService.RenderStepped:Connect(function(dt)
     if Unloaded then return end
     frameCount = frameCount + 1
     fpsClock = fpsClock + dt
-
     if fpsClock >= 1 then
         fps = math.floor(frameCount / fpsClock + 0.5)
         frameCount, fpsClock = 0, 0
-
         local pingText = "--"
         if Config.ShowPing then
             pcall(function()
                 pingText = Stats.Network.ServerStatsItem["Data Ping"]:GetValueString()
             end)
         end
-
         local fpsText = Config.ShowFPS and tostring(fps) or "--"
         Status.Text = "TORNADO HUB  •  FPS: " .. fpsText
             .. "  •  PING: " .. (Config.ShowPing and pingText or "--")
-    end
-
-    -- [INVIS] keep camera locked at saved position, keep user rotation
-    if Config.Invisible and invisT.old then
-        local cam = workspace.CurrentCamera
-        if cam then
-            pcall(function()
-                cam.CFrame = CFrame.new(invisT.loc.Position) * cam.CFrame.Rotation
-            end)
-        end
     end
 end))
 
@@ -1874,7 +1829,7 @@ track(RunService.Heartbeat:Connect(function()
         end
     end
 
-    -- [INVIS] state management + HRP teleport
+    -- [INVIS] state management: anchor + camera offset
     invisT.enabled = Config.Invisible
     local character = LocalPlayer.Character
     if character ~= lastInvisCharacter then
@@ -1886,28 +1841,26 @@ track(RunService.Heartbeat:Connect(function()
     if Config.Invisible then
         local hrp = character and character:FindFirstChild("HumanoidRootPart")
         local hum = character and character:FindFirstChildOfClass("Humanoid")
-        if hrp and hum and hum.Health > 0 then
-            if not invisT.old then
-                invisT.loc = hrp.CFrame
-                invisT.old = true
-            end
-            -- fling detection (safety flag: do not restore back if flung)
-            if not invisT.fling and (hrp.Position - invisT.loc.Position).Magnitude > 250 then
-                invisT.fling = true
-            end
-            pcall(function()
-                hrp.CFrame = CFrame.new(0, -500, 0)
-                hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-                hrp.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
-            end)
-        elseif invisT.old then
-            invisT.old = false
-            invisT.fling = false
+        if hrp and not invisT.old then
+            invisT.loc = hrp.CFrame
+            invisT.old = true
+            hrp.Anchored = true
+            hrp.CFrame = invisT.loc
+        end
+        if hum then
+            hum.CameraOffset = Vector3.new(0, 8, 0)
         end
     elseif invisT.old then
         local hrp = character and character:FindFirstChild("HumanoidRootPart")
-        if hrp and not invisT.fling then
-            pcall(function() hrp.CFrame = invisT.loc end)
+        local hum = character and character:FindFirstChildOfClass("Humanoid")
+        if hrp then
+            hrp.Anchored = false
+            if not invisT.fling then
+                pcall(function() hrp.CFrame = invisT.loc end)
+            end
+        end
+        if hum then
+            hum.CameraOffset = Vector3.new(0, 0, 0)
         end
         invisT.old = false
         invisT.fling = false
