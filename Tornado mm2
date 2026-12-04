@@ -1,5 +1,5 @@
 -- TORNADO HUB | MM2
--- STORM & FOG EDITION v2.4 (Black & White + ESP+ + Trade Value)
+-- STORM & FOG EDITION v2.4 (Black & White + ESP+ + Trade Value + Invis)
 -- Delta Mobile
 -- Client-side utility UI. Some functions depend on executor support.
 
@@ -19,9 +19,9 @@ local previous = PlayerGui:FindFirstChild("TornadoHub")
 if previous then previous:Destroy() end
 
 local CONFIG_FILE = "TornadoHub_Config.json"
-local KEY_FILE = "TornadoHub_RBLXKey.txt"      -- API key stays on this device only
-local VALUES_FILE = "TornadoHub_Values.json"   -- local cache of item values
-local VALUES_TTL = 12 * 60 * 60                -- source lists refresh about every 12h
+local KEY_FILE = "TornadoHub_RBLXKey.txt"
+local VALUES_FILE = "TornadoHub_Values.json"
+local VALUES_TTL = 12 * 60 * 60
 
 local Defaults = {
     Fog = true,
@@ -40,10 +40,15 @@ local Defaults = {
     GunESP = true,
     TradeValue = true,
     AutoSave = false,
-    AutoShot = false
+    AutoShot = false,
+    Invisible = false,
 }
 local Config = {}
 for k, v in pairs(Defaults) do Config[k] = v end
+
+-- [INVIS] central state table (kept as a single combined line as requested)
+local invisT = { enabled = false, loc = CFrame.new(), old = false, fling = false, }
+local lastInvisCharacter = nil
 
 local Connections = {}
 local Highlights = {}
@@ -59,13 +64,12 @@ local dragStart, startPos
 local fps = 0
 local frameCount, fpsClock = 0, 0
 
--- Forward declarations (defined later, used by UI callbacks)
+-- Forward declarations
 local refreshAll
 local updateGunESP
 local clearGunESP
 local updateTradePanel
 
--- ESP colors by role
 local Colors = {
     Murderer = Color3.fromRGB(255, 55, 55),
     Sheriff = Color3.fromRGB(55, 145, 255),
@@ -74,7 +78,6 @@ local Colors = {
 }
 local GunColor = Color3.fromRGB(255, 214, 10)
 
--- UI theme: BLACK & WHITE
 local Theme = {
     Window = Color3.fromRGB(6, 6, 6),
     Panel = Color3.fromRGB(12, 12, 12),
@@ -141,7 +144,6 @@ local function loadConfig(silent)
     end
 end
 
--- Load saved settings, if executor supports files
 loadConfig(true)
 
 -- ============================================================
@@ -163,8 +165,6 @@ local function addStroke(instance, color, thickness, transparency)
     return s
 end
 
--- NOTE: UIGradient also recolors text of its parent, so it is only
--- used on plain frames and strokes, never on text objects.
 local function accentGradient(parent, rotation)
     local g = Instance.new("UIGradient")
     g.Color = ColorSequence.new({
@@ -177,7 +177,6 @@ local function accentGradient(parent, rotation)
     return g
 end
 
--- Small press animation for buttons (works for touch too)
 local function pressable(button, pressedScale)
     local s = Instance.new("UIScale")
     s.Parent = button
@@ -189,7 +188,6 @@ local function pressable(button, pressedScale)
     button.MouseLeave:Connect(function() to(1) end)
 end
 
--- Generic drag helper (touch + mouse) used by extra panels
 local function makeDraggable(handle, frame)
     local isDragging = false
     local dStart, sPos
@@ -226,7 +224,7 @@ local WINDOW_W, WINDOW_H, HEADER_H = 320, 420, 54
 
 local Gui = Instance.new("ScreenGui")
 Gui.Name = "TornadoHub"
-Gui.DisplayOrder = 2147483647 -- above every other game window (trade, shop, etc.)
+Gui.DisplayOrder = 2147483647
 Gui.ResetOnSpawn = false
 Gui.IgnoreGuiInset = true
 Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -301,7 +299,6 @@ createFog(95, 5)
 createFog(205, 7)
 createFog(320, 6)
 
--- Header background (plain frame with gradient, no text on it)
 local HeaderBg = Instance.new("Frame")
 HeaderBg.Name = "HeaderBg"
 HeaderBg.Size = UDim2.new(1, 0, 0, HEADER_H)
@@ -327,7 +324,6 @@ HeaderLine.ZIndex = 4
 HeaderLine.Parent = HeaderBg
 accentGradient(HeaderLine, 0)
 
--- Header (invisible drag handle)
 local Header = Instance.new("TextButton")
 Header.Name = "Header"
 Header.Size = UDim2.new(1, 0, 0, HEADER_H)
@@ -337,7 +333,6 @@ Header.Text = ""
 Header.ZIndex = 5
 Header.Parent = Main
 
--- Title (pure white, separate label so nothing recolors it)
 local Title = Instance.new("TextLabel")
 Title.Name = "Title"
 Title.Size = UDim2.new(0, 210, 0, 24)
@@ -401,7 +396,6 @@ addCorner(CollapseButton, 8)
 addStroke(CollapseButton, Theme.Stroke, 1, 0.2)
 pressable(CollapseButton, 0.92)
 
--- Start / stop all decorative animations according to config
 local function applyAnimations()
     for _, item in ipairs(FogLayers) do
         if Config.Fog then item.Tween:Play() else item.Tween:Cancel() end
@@ -417,7 +411,6 @@ local function applyAnimations()
 end
 applyAnimations()
 
--- Tab bar with sliding indicator
 local TabNames = {"MAIN", "SETTINGS", "AIM"}
 local TabIndex = {MAIN = 1, SETTINGS = 2, AIM = 3}
 
@@ -459,7 +452,6 @@ for i, name in ipairs(TabNames) do
     TabButtons[name] = b
 end
 
--- Pages
 local Pages = {}
 local function makePage(name)
     local page = Instance.new("ScrollingFrame")
@@ -496,7 +488,6 @@ local PageByTab = {
     AIM = AimPage
 }
 
--- Shows only the current tab's page (and hides everything when collapsed)
 local function showTab(tab)
     CurrentTab = tab
     for name, page in pairs(PageByTab) do
@@ -518,7 +509,6 @@ for name, button in pairs(TabButtons) do
     button.MouseButton1Click:Connect(function() showTab(name) end)
 end
 
--- Section title
 local function section(parent, text)
     local frame = Instance.new("Frame")
     frame.Size = UDim2.new(1, -4, 0, 22)
@@ -592,7 +582,6 @@ local function cardLabels(row, title, description, rightMargin)
     end
 end
 
--- Action row: card with a small button on the right
 local function actionRow(parent, title, label, callback, danger)
     local row = Instance.new("Frame")
     makeCardBase(row, 46)
@@ -602,7 +591,6 @@ local function actionRow(parent, title, label, callback, danger)
     local button = Instance.new("TextButton")
     button.Size = UDim2.fromOffset(86, 30)
     button.Position = UDim2.new(1, -98, 0.5, -15)
-    -- danger buttons are inverted (white with black text)
     button.BackgroundColor3 = danger and Color3.fromRGB(240, 240, 240) or Color3.fromRGB(40, 40, 40)
     button.AutoButtonColor = false
     button.Text = label
@@ -622,7 +610,6 @@ local function addAction(parent, title, label, callback, danger)
     return actionRow(parent, title, label, function() callback() end, danger)
 end
 
--- Switch visuals (the switch is a Frame inside the card)
 local function refreshToggle(switch, enabled, instant)
     local knob = switch:FindFirstChild("Knob")
     local color = enabled and Theme.SwitchOn or Theme.SwitchOff
@@ -651,7 +638,6 @@ local function refreshAllToggles()
     end
 end
 
--- Toggle row: the whole card is tappable
 local function addToggle(parent, title, description, key, callback)
     local row = Instance.new("TextButton")
     makeCardBase(row, description and 58 or 46)
@@ -733,7 +719,6 @@ local function getRole(player)
             if role:find("innocent") then return "Innocent" end
         end
     end
-
     local character = player.Character
     if character then
         for _, item in ipairs(character:GetChildren()) do
@@ -754,8 +739,6 @@ local function hasTool(player, toolName)
     return character ~= nil and character:FindFirstChild(toolName) ~= nil
 end
 
--- Same idea as Vertex IsAlive: Killed/Dead flags from PlayerData,
--- HumanoidCloned is treated as still alive.
 local function isAlive(player)
     local character = player.Character
     if not character then return false end
@@ -772,7 +755,6 @@ local function getLocalRoot()
     return character and character:FindFirstChild("HumanoidRootPart")
 end
 
--- Billboard tag (name line + info line)
 local function createTag(adornee, size, offset)
     local gui = Instance.new("BillboardGui")
     gui.Name = "TornadoTag"
@@ -837,7 +819,6 @@ local function updatePlayer(player)
     local role = getRole(player)
     local color = Colors[role] or Colors.Unknown
 
-    -- Highlight
     local highlight = Highlights[player]
     if not highlight or highlight.Parent ~= character then
         if highlight then highlight:Destroy() end
@@ -853,7 +834,6 @@ local function updatePlayer(player)
     highlight.OutlineTransparency = Config.Outline and 0 or 1
     highlight.Enabled = Config.ESP
 
-    -- Name tag: nickname, role and distance
     if Config.ESPNames then
         local adornee = character:FindFirstChild("Head") or character:FindFirstChild("HumanoidRootPart")
         if adornee then
@@ -897,8 +877,6 @@ end
 
 -- ============================================================
 -- DROPPED GUN ESP
--- Same lookup as the Vertex module: the map model (has "Spawns",
--- not a lobby) contains a "GunDrop" object when the gun is dropped.
 -- ============================================================
 local GunHighlight, GunTag, LastGunDrop
 
@@ -1017,9 +995,6 @@ end))
 
 -- ============================================================
 -- AIM: AUTO SHOT MURDERER
--- Based on the Vertex MM2 module (ShootMurderer / isPlayerVisible /
--- Equip / Fetch). The auto-shot loop itself is written here.
--- Remote used: <Character>.Gun.Shoot:FireServer(CFrame1, CFrame2)
 -- ============================================================
 section(AimPage, "AUTO SHOT")
 addToggle(AimPage, "Auto Shot Murderer", "Авто-выстрел по Murderer (только Sheriff)", "AutoShot", function(on)
@@ -1119,7 +1094,6 @@ end
 local aimRayParams = RaycastParams.new()
 aimRayParams.FilterType = Enum.RaycastFilterType.Exclude
 
--- Line of sight from my root to target root. Any non-target part in the way blocks it.
 local function isPlayerVisible(rootPart, targetPlayer)
     local targetCharacter = targetPlayer.Character
     local targetRoot = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
@@ -1148,7 +1122,6 @@ local function shootMurderer(character, rootPart, gunTool, murderer)
     local shootEvent = gunTool:FindFirstChild("Shoot")
     if not shootEvent or not shootEvent:IsA("RemoteEvent") then return end
 
-    -- Target position prediction (same formula as Vertex ShootMurderer)
     local velocity = murdererRoot.AssemblyLinearVelocity
     local moveDirection = murdererHumanoid.MoveDirection
     local predictedPosition = murdererRoot.Position
@@ -1193,7 +1166,6 @@ local function aimStep()
         visible = murderer ~= nil and isPlayerVisible(rootPart, murderer)
     end
 
-    -- Status labels
     if tabVisible then
         setStatus(RoleStatus, alive and role or (role .. " (dead)"),
             (alive and isSheriff) and StatusGood or StatusNeutral)
@@ -1217,12 +1189,10 @@ local function aimStep()
         end
     end
 
-    -- Shooting conditions: toggle, alive, Sheriff, Murderer found and visible
     if not Config.AutoShot then return end
     if not alive or not isSheriff or not murderer or not visible then return end
 
     if not gunTool then
-        -- Equip the revolver only when there is a target to shoot at
         if backpackGun and humanoid and now - lastEquip > 0.5 then
             lastEquip = now
             pcall(function() humanoid:EquipTool(backpackGun) end)
@@ -1248,12 +1218,6 @@ end))
 
 -- ============================================================
 -- TRADE VALUE
--- Reads the trade window (verified structure from the scanner):
---   PlayerGui.TradeGUI_Phone (or TradeGUI).Container.Trade
---     .YourOffer / .TheirOffer .Container.NewItemN.ItemName.ColoredName (Text = item name)
--- Values: RBLXValue API v2, field value_source_b = Supreme Values
--- (falls back to the blended "value" when Supreme has no value).
--- The API key is stored only on this device (TornadoHub_RBLXKey.txt).
 -- ============================================================
 local TRADE_GUIS = {"TradeGUI_Phone", "TradeGUI"}
 local ValueIndex = {}
@@ -1310,7 +1274,6 @@ local function buildIndex(list)
     return index, count
 end
 
--- Downloads all items page by page. Returns list, or nil + error message.
 local function fetchAllItems(key)
     local list = {}
     local offset, total, pages = 0, nil, 0
@@ -1345,7 +1308,6 @@ local function loadValues(force)
     if ValuesBusy then return end
     ValuesBusy = true
     task.spawn(function()
-        -- 1) local cache
         local cacheAge
         if type(isfile) == "function" and type(readfile) == "function" then
             local ok, data = pcall(function()
@@ -1369,7 +1331,6 @@ local function loadValues(force)
             return
         end
 
-        -- 2) download fresh values
         local key = readKey()
         if not key then
             if ValueCount > 0 then
@@ -1405,7 +1366,6 @@ local function loadValues(force)
     end)
 end
 
--- Finds the visible trade frame (phone UI first, then desktop UI)
 local function findTradeFrame()
     for _, guiName in ipairs(TRADE_GUIS) do
         local gui = PlayerGui:FindFirstChild(guiName)
@@ -1472,7 +1432,6 @@ local function buildSideText(title, lines, total, unknown)
     return table.concat(out, "\n")
 end
 
--- Trade value panel (separate draggable window, only visible during a trade)
 local TradePanel = Instance.new("Frame")
 TradePanel.Name = "TradeValuePanel"
 TradePanel.AnchorPoint = Vector2.new(0, 0.5)
@@ -1641,6 +1600,21 @@ addToggle(SettingsPage, "Anti AFK", "Попытка предотвратить A
     end
 end)
 
+-- [INVIS] Invisibility toggle
+addToggle(SettingsPage, "Invisibility", "Скрыть хитбокс (камера фиксируется по позиции)", "Invisible", function(on)
+    invisT.enabled = on
+    if not on and invisT.old then
+        local character = LocalPlayer.Character
+        local hrp = character and character:FindFirstChild("HumanoidRootPart")
+        if hrp and not invisT.fling then
+            pcall(function() hrp.CFrame = invisT.loc end)
+        end
+        invisT.old = false
+        invisT.fling = false
+    end
+    notify(on and "Невидимость включена" or "Невидимость выключена")
+end)
+
 section(SettingsPage, "TRADE VALUE")
 addToggle(SettingsPage, "Trade Value", "Панель ценности предметов в трейде", "TradeValue", function()
     updateTradePanel()
@@ -1648,7 +1622,6 @@ end)
 
 ValuesStatus = statusRow(SettingsPage, "Values")
 
--- API key input row (the key never leaves this device)
 local KeyRow = Instance.new("Frame")
 makeCardBase(KeyRow, 46)
 KeyRow.Parent = SettingsPage
@@ -1741,6 +1714,18 @@ end, true)
 addAction(SettingsPage, "Unload Script", "UNLOAD", function()
     Unloaded = true
     Config.AutoShot = false
+    Config.Invisible = false
+    -- [INVIS] restore position before unloading
+    if invisT.old then
+        local character = LocalPlayer.Character
+        local hrp = character and character:FindFirstChild("HumanoidRootPart")
+        if hrp and not invisT.fling then
+            pcall(function() hrp.CFrame = invisT.loc end)
+        end
+        invisT.old = false
+        invisT.fling = false
+    end
+    invisT.enabled = false
     for _, connection in ipairs(Connections) do
         pcall(function() connection:Disconnect() end)
     end
@@ -1759,7 +1744,6 @@ addAction(SettingsPage, "Unload Script", "UNLOAD", function()
     Gui:Destroy()
 end, true)
 
--- Footer
 local FooterLine = Instance.new("Frame")
 FooterLine.Size = UDim2.new(1, -24, 0, 1)
 FooterLine.Position = UDim2.new(0, 12, 1, -28)
@@ -1781,7 +1765,6 @@ Status.TextXAlignment = Enum.TextXAlignment.Center
 Status.ZIndex = 6
 Status.Parent = Main
 
--- Drag menu (mobile + mouse)
 track(Header.InputBegan:Connect(function(input)
     if Config.LockMenu then return end
     if input.UserInputType == Enum.UserInputType.MouseButton1
@@ -1829,7 +1812,7 @@ CollapseButton.MouseButton1Click:Connect(function()
     )
 end)
 
--- FPS and ping
+-- FPS + ping + [INVIS] camera lock
 track(RunService.RenderStepped:Connect(function(dt)
     if Unloaded then return end
     frameCount = frameCount + 1
@@ -1850,9 +1833,19 @@ track(RunService.RenderStepped:Connect(function(dt)
         Status.Text = "TORNADO HUB  •  FPS: " .. fpsText
             .. "  •  PING: " .. (Config.ShowPing and pingText or "--")
     end
+
+    -- [INVIS] keep camera locked at saved position, keep user rotation
+    if Config.Invisible and invisT.old then
+        local cam = workspace.CurrentCamera
+        if cam then
+            pcall(function()
+                cam.CFrame = CFrame.new(invisT.loc.Position) * cam.CFrame.Rotation
+            end)
+        end
+    end
 end))
 
--- ESP refresh (tags/distance/gun drop), trade panel and anti-fling
+-- ESP refresh + trade panel + anti-fling + [INVIS] state management
 local lastRefresh = 0
 track(RunService.Heartbeat:Connect(function()
     if Unloaded then return end
@@ -1873,7 +1866,6 @@ track(RunService.Heartbeat:Connect(function()
                 if velocity.Magnitude > 95 then
                     root.AssemblyLinearVelocity = velocity.Unit * 80
                 end
-
                 local angular = root.AssemblyAngularVelocity
                 if angular.Magnitude > 45 then
                     root.AssemblyAngularVelocity = angular.Unit * 35
@@ -1881,9 +1873,48 @@ track(RunService.Heartbeat:Connect(function()
             end)
         end
     end
+
+    -- [INVIS] state management + HRP teleport
+    invisT.enabled = Config.Invisible
+    local character = LocalPlayer.Character
+    if character ~= lastInvisCharacter then
+        lastInvisCharacter = character
+        invisT.old = false
+        invisT.fling = false
+    end
+
+    if Config.Invisible then
+        local hrp = character and character:FindFirstChild("HumanoidRootPart")
+        local hum = character and character:FindFirstChildOfClass("Humanoid")
+        if hrp and hum and hum.Health > 0 then
+            if not invisT.old then
+                invisT.loc = hrp.CFrame
+                invisT.old = true
+            end
+            -- fling detection (safety flag: do not restore back if flung)
+            if not invisT.fling and (hrp.Position - invisT.loc.Position).Magnitude > 250 then
+                invisT.fling = true
+            end
+            pcall(function()
+                hrp.CFrame = CFrame.new(0, -500, 0)
+                hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                hrp.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+            end)
+        elseif invisT.old then
+            invisT.old = false
+            invisT.fling = false
+        end
+    elseif invisT.old then
+        local hrp = character and character:FindFirstChild("HumanoidRootPart")
+        if hrp and not invisT.fling then
+            pcall(function() hrp.CFrame = invisT.loc end)
+        end
+        invisT.old = false
+        invisT.fling = false
+    end
 end))
 
--- Anti-AFK, only if executor exposes VirtualUser
+-- Anti-AFK
 local VirtualUser
 pcall(function()
     VirtualUser = game:GetService("VirtualUser")
@@ -1905,7 +1936,6 @@ refreshAll()
 updateGunESP()
 loadValues(false)
 
--- Opening animation
 Scale.Scale = Config.Scale * 0.9
 TweenService:Create(
     Scale,
