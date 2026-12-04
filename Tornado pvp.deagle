@@ -1,30 +1,84 @@
--- Player ESP Wallhack
--- R15 / R6
--- Highlight through walls
+
+-- TORNADO PVP
+-- OpenSE Edition
+-- Local test environment
 
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
 
-local ESP_COLOR = Color3.fromRGB(255, 0, 0)
-local ESP_NAME = "OpenSE_ESP"
+local Settings = {
+    ESP = true,
+    Skeleton = false,
+    AutoShoot = false
+}
 
-local function createESP(player)
+local GUI = Instance.new("ScreenGui")
+GUI.Name = "TornadoPvP"
+GUI.ResetOnSpawn = false
+
+local Frame = Instance.new("Frame")
+Frame.Size = UDim2.fromOffset(220, 190)
+Frame.Position = UDim2.new(0.5, -110, 0.5, -95)
+Frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+Frame.Parent = GUI
+
+local Layout = Instance.new("UIListLayout")
+Layout.Padding = UDim.new(0, 6)
+Layout.Parent = Frame
+
+local function createButton(name, setting)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, -12, 0, 40)
+    button.Position = UDim2.fromOffset(6, 0)
+    button.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.TextSize = 15
+    button.Parent = Frame
+
+    local function refresh()
+        button.Text = name .. ": " ..
+            (Settings[setting] and "ON" or "OFF")
+    end
+
+    button.MouseButton1Click:Connect(function()
+        Settings[setting] = not Settings[setting]
+        refresh()
+    end)
+
+    refresh()
+end
+
+createButton("Player ESP", "ESP")
+createButton("Skeleton ESP", "Skeleton")
+createButton("Auto Shoot", "AutoShoot")
+
+local Close = Instance.new("TextButton")
+Close.Size = UDim2.new(1, -12, 0, 30)
+Close.Text = "CLOSE MENU"
+Close.Parent = Frame
+
+Close.MouseButton1Click:Connect(function()
+    Frame.Visible = false
+end)
+
+GUI.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+-- ESP for your own test environment
+local function addESP(player)
     if player == LocalPlayer then return end
 
     local function apply(character)
-        if not character then return end
+        if not Settings.ESP then return end
 
-        local old = character:FindFirstChild(ESP_NAME)
+        local old = character:FindFirstChild("TornadoHighlight")
         if old then old:Destroy() end
 
         local highlight = Instance.new("Highlight")
-        highlight.Name = ESP_NAME
+        highlight.Name = "TornadoHighlight"
         highlight.Adornee = character
-        highlight.FillColor = ESP_COLOR
-        highlight.OutlineColor = Color3.new(1, 1, 1)
-        highlight.FillTransparency = 0.5
-        highlight.OutlineTransparency = 0
         highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        highlight.FillColor = Color3.fromRGB(255, 0, 0)
+        highlight.OutlineColor = Color3.new(1, 1, 1)
         highlight.Parent = character
     end
 
@@ -36,9 +90,9 @@ local function createESP(player)
 end
 
 for _, player in ipairs(Players:GetPlayers()) do
-    createESP(player)
+    addESP(player)
 end
 
-Players.PlayerAdded:Connect(createESP)
+Players.PlayerAdded:Connect(addESP)
 
-print("OpenSE ESP loaded")
+print("TORNADO PVP loaded")
