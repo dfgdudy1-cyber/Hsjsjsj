@@ -1,8 +1,8 @@
 
 --[[
-    TORNADO TEST HUB
+    TORNADO TEST HUB v1.1
     Только для собственной тестовой игры Roblox.
-    Установить как LocalScript в StarterPlayerScripts.
+    LocalScript в StarterPlayerScripts.
 ]]
 
 local Players = game:GetService("Players")
@@ -14,11 +14,16 @@ local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 local Settings = {
     ESP = false,
     AutoShoot = false,
+    Invisible = false,
     ShootDelay = 0.3
 }
 
 local Highlights = {}
 local Connections = {}
+local lastShot = 0
+local autoShootConnection
+local invisibleConnection
+local OriginalTransparency = {}
 
 -- GUI
 local Gui = Instance.new("ScreenGui")
@@ -27,17 +32,15 @@ Gui.ResetOnSpawn = false
 Gui.Parent = PlayerGui
 
 local Main = Instance.new("Frame")
-Main.Size = UDim2.fromOffset(260, 220)
-Main.Position = UDim2.new(0.5, -130, 0.5, -110)
+Main.Size = UDim2.fromOffset(260, 260)
+Main.Position = UDim2.new(0.5, -130, 0.5, -130)
 Main.BackgroundColor3 = Color3.fromRGB(18, 18, 23)
 Main.BorderSizePixel = 0
 Main.Active = true
 Main.Draggable = true
 Main.Parent = Gui
 
-local Corner = Instance.new("UICorner")
-Corner.CornerRadius = UDim.new(0, 12)
-Corner.Parent = Main
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
 
 local Stroke = Instance.new("UIStroke")
 Stroke.Color = Color3.fromRGB(75, 75, 95)
@@ -49,7 +52,7 @@ Title.Size = UDim2.new(1, -45, 0, 42)
 Title.Position = UDim2.fromOffset(12, 0)
 Title.BackgroundTransparency = 1
 Title.Text = "TORNADO HUB"
-Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextColor3 = Color3.new(1, 1, 1)
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 17
 Title.TextXAlignment = Enum.TextXAlignment.Left
@@ -98,7 +101,7 @@ local function makeToggle(text, y, callback)
     return button
 end
 
--- ESP
+-- PLAYER ESP
 local function removeHighlight(player)
     if Highlights[player] then
         Highlights[player]:Destroy()
@@ -138,35 +141,39 @@ local function updateESP()
     end
 end
 
-for _, player in ipairs(Players:GetPlayers()) do
-    if player ~= LocalPlayer then
-        Connections[player] = player.CharacterAdded:Connect(function()
-            task.wait(0.5)
-            addHighlight(player)
-        end)
-    end
-end
+local function connectPlayer(player)
+    if player == LocalPlayer then return end
 
-Players.PlayerAdded:Connect(function(player)
+    if Connections[player] then
+        Connections[player]:Disconnect()
+    end
+
     Connections[player] = player.CharacterAdded:Connect(function()
         task.wait(0.5)
         addHighlight(player)
     end)
-    task.wait(0.5)
-    addHighlight(player)
-end)
+
+    if player.Character then
+        addHighlight(player)
+    end
+end
+
+for _, player in ipairs(Players:GetPlayers()) do
+    connectPlayer(player)
+end
+
+Players.PlayerAdded:Connect(connectPlayer)
 
 Players.PlayerRemoving:Connect(function(player)
     removeHighlight(player)
+
     if Connections[player] then
         Connections[player]:Disconnect()
         Connections[player] = nil
     end
 end)
 
--- AUTO SHOOT: собственная тестовая игра
-local lastShot = 0
-
+-- AUTO SHOOT
 local function getTargetUnderCrosshair()
     local camera = workspace.CurrentCamera
     if not camera then return nil end
@@ -192,10 +199,14 @@ local function getTargetUnderCrosshair()
     if not model then return nil end
 
     local humanoid = model:FindFirstChildOfClass("Humanoid")
-    if not humanoid or humanoid.Health <= 0 then return nil end
+    if not humanoid or humanoid.Health <= 0 then
+        return nil
+    end
 
     local player = Players:GetPlayerFromCharacter(model)
-    if not player or player == LocalPlayer then return nil end
+    if not player or player == LocalPlayer then
+        return nil
+    end
 
     return player
 end
@@ -212,8 +223,6 @@ local function getEquippedTool()
 
     return nil
 end
-
-local autoShootConnection
 
 local function setAutoShoot(enabled)
     Settings.AutoShoot = enabled
@@ -240,13 +249,83 @@ local function setAutoShoot(enabled)
 
         lastShot = os.clock()
 
-        -- Активирует оружие в собственной тестовой игре.
-        -- Сам Tool должен иметь рабочую систему выстрела.
+        -- Работает, если тестовое оружие поддерживает Tool:Activate().
         pcall(function()
             tool:Activate()
         end)
     end)
 end
+
+-- INVISIBLE (локальный эффект)
+local function hideObject(object)
+    if object:IsA("BasePart") then
+        if OriginalTransparency[object] == nil then
+            OriginalTransparency[object] =
+                object.LocalTransparencyModifier
+        end
+
+        object.LocalTransparencyModifier = 1
+
+    elseif object:IsA("Decal") or object:IsA("Texture") then
+        if OriginalTransparency[object] == nil then
+            OriginalTransparency[object] = object.Transparency
+        end
+
+        object.Transparency = 1
+    end
+end
+
+local function restoreVisibility()
+    for object, transparency in pairs(OriginalTransparency) do
+        if object and object.Parent then
+            if object:IsA("BasePart") then
+                object.LocalTransparencyModifier = transparency
+            elseif object:IsA("Decal") or object:IsA("Texture") then
+                object.Transparency = transparency
+            end
+        end
+    end
+
+    table.clear(OriginalTransparency)
+end
+
+local function setInvisible(enabled)
+    Settings.Invisible = enabled
+
+    if invisibleConnection then
+        invisibleConnection:Disconnect()
+        invisibleConnection = nil
+    end
+
+    restoreVisibility()
+
+    if not enabled then return end
+
+    local character = LocalPlayer.Character
+    if not character then return end
+
+    for _, object in ipairs(character:GetDescendants()) do
+        hideObject(object)
+    end
+
+    invisibleConnection = character.DescendantAdded:Connect(function(object)
+        if Settings.Invisible then
+            hideObject(object)
+        end
+    end)
+end
+
+LocalPlayer.CharacterAdded:Connect(function(character)
+    task.wait(0.5)
+
+    if Settings.Invisible then
+        setInvisible(true)
+    end
+
+    if Settings.ESP then
+        updateESP()
+    end
+end)
 
 -- КНОПКИ
 makeToggle("PLAYER ESP", 55, function(value)
@@ -256,17 +335,20 @@ end)
 
 makeToggle("AUTO SHOOT", 107, setAutoShoot)
 
+makeToggle("INVISIBLE", 159, setInvisible)
+
+-- INFO
 local Info = Instance.new("TextLabel")
-Info.Size = UDim2.new(1, -24, 0, 30)
-Info.Position = UDim2.fromOffset(12, 165)
+Info.Size = UDim2.new(1, -24, 0, 25)
+Info.Position = UDim2.fromOffset(12, 220)
 Info.BackgroundTransparency = 1
-Info.Text = "TEST BUILD  |  v1.0"
+Info.Text = "TEST BUILD  |  v1.1"
 Info.TextColor3 = Color3.fromRGB(140, 140, 155)
 Info.Font = Enum.Font.Gotham
 Info.TextSize = 11
 Info.Parent = Main
 
--- ЗАКРЫТИЕ И ПОВТОРНОЕ ОТКРЫТИЕ
+-- СКРЫТИЕ И ОТКРЫТИЕ
 local Reopen = Instance.new("TextButton")
 Reopen.Size = UDim2.fromOffset(105, 38)
 Reopen.Position = UDim2.new(0, 15, 0.5, 0)
@@ -290,4 +372,4 @@ Reopen.Activated:Connect(function()
     Reopen.Visible = false
 end)
 
-print("Tornado Test Hub loaded")
+print("Tornado Test Hub v1.1 loaded")
