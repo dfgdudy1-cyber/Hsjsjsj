@@ -1,5 +1,5 @@
 -- TORNADO HUB | MM2
--- STORM & FOG EDITION v2.6 (Black & White + ESP+ + Trade Value + Invis Third-Person + Noclip)
+-- STORM & FOG EDITION v2.7 (Black & White + ESP+ + Trade Value + Noclip)
 -- Delta Mobile
 
 local Players = game:GetService("Players")
@@ -39,15 +39,10 @@ local Defaults = {
     TradeValue = true,
     AutoSave = false,
     AutoShot = false,
-    Invisible = false,
     Noclip = false,
 }
 local Config = {}
 for k, v in pairs(Defaults) do Config[k] = v end
-
--- [INVIS] combined state line
-local invisT = { enabled = false, loc = CFrame.new(), old = false, fling = false, }
-local lastInvisCharacter = nil
 
 local Connections = {}
 local Highlights = {}
@@ -234,7 +229,7 @@ Main.Active = true
 Main.Parent = Gui
 addCorner(Main, 16)
 
-local mainStroke = addStroke(Main, Color3.new(1, 1, 1), 1.6, 0.05)
+local mainStroke = addStroke(Main, Color3.new(1, 1, 1), 1.4, 0.15)
 local strokeGradient = accentGradient(mainStroke, 0)
 
 local Scale = Instance.new("UIScale")
@@ -252,11 +247,11 @@ addCorner(Background, 16)
 
 local bgGradient = Instance.new("UIGradient")
 bgGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(38, 38, 38)),
-    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(6, 6, 6)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(28, 28, 28))
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(48, 48, 48)),
+    ColorSequenceKeypoint.new(0.45, Color3.fromRGB(4, 4, 4)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(34, 34, 34))
 })
-bgGradient.Rotation = 40
+bgGradient.Rotation = 45
 bgGradient.Parent = Background
 
 local FogLayers = {}
@@ -264,8 +259,8 @@ local function createFog(y, duration)
     local fog = Instance.new("Frame")
     fog.Size = UDim2.new(1.5, 0, 0, 54)
     fog.Position = UDim2.new(-0.5, 0, 0, y)
-    fog.BackgroundColor3 = Color3.fromRGB(210, 210, 210)
-    fog.BackgroundTransparency = 0.86
+    fog.BackgroundColor3 = Color3.fromRGB(220, 220, 220)
+    fog.BackgroundTransparency = 0.88
     fog.BorderSizePixel = 0
     fog.ZIndex = 2
     fog.Parent = Background
@@ -298,21 +293,24 @@ HeaderBg.BackgroundColor3 = Color3.new(1, 1, 1)
 HeaderBg.BorderSizePixel = 0
 HeaderBg.ZIndex = 3
 HeaderBg.Parent = Main
+addCorner(HeaderBg, 16)
 
 local headerGradient = Instance.new("UIGradient")
 headerGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 40, 40)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(14, 14, 14))
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(46, 46, 46)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 12, 12))
 })
 headerGradient.Rotation = 0
 headerGradient.Parent = HeaderBg
 
 local HeaderLine = Instance.new("Frame")
-HeaderLine.Size = UDim2.new(1, 0, 0, 2)
-HeaderLine.Position = UDim2.new(0, 0, 1, -2)
+HeaderLine.Name = "HeaderLine"
+HeaderLine.Size = UDim2.new(1, -24, 0, 1)
+HeaderLine.Position = UDim2.new(0, 12, 1, -1)
 HeaderLine.BackgroundColor3 = Color3.new(1, 1, 1)
 HeaderLine.BorderSizePixel = 0
 HeaderLine.ZIndex = 4
+HeaderLine.BackgroundTransparency = 0.55
 HeaderLine.Parent = HeaderBg
 accentGradient(HeaderLine, 0)
 
@@ -328,7 +326,7 @@ Header.Parent = Main
 local Title = Instance.new("TextLabel")
 Title.Name = "Title"
 Title.Size = UDim2.new(0, 210, 0, 24)
-Title.Position = UDim2.new(0, 16, 0, 7)
+Title.Position = UDim2.new(0, 18, 0, 7)
 Title.BackgroundTransparency = 1
 Title.Text = "TORNADO HUB"
 Title.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -341,10 +339,11 @@ Title.ZIndex = 8
 Title.Parent = Main
 
 local Subtitle = Instance.new("TextLabel")
+Subtitle.Name = "Subtitle"
 Subtitle.Size = UDim2.new(0, 220, 0, 14)
-Subtitle.Position = UDim2.new(0, 16, 0, 33)
+Subtitle.Position = UDim2.new(0, 18, 0, 33)
 Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "STORM & FOG  •  MM2  •  v2.6"
+Subtitle.Text = "STORM & FOG  •  MM2  •  v2.7"
 Subtitle.TextColor3 = Color3.fromRGB(190, 190, 190)
 Subtitle.TextSize = 10
 Subtitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -353,8 +352,9 @@ Subtitle.ZIndex = 8
 Subtitle.Parent = Main
 
 local Tornado = Instance.new("TextLabel")
+Tornado.Name = "Tornado"
 Tornado.Size = UDim2.fromOffset(40, 40)
-Tornado.Position = UDim2.new(1, -50, 0, 7)
+Tornado.Position = UDim2.new(1, -52, 0, 7)
 Tornado.BackgroundTransparency = 1
 Tornado.Text = "🌪"
 Tornado.TextSize = 26
@@ -375,7 +375,7 @@ local StrokeTween = TweenService:Create(
 
 local CollapseButton = Instance.new("TextButton")
 CollapseButton.Size = UDim2.fromOffset(30, 28)
-CollapseButton.Position = UDim2.new(1, -90, 0, 13)
+CollapseButton.Position = UDim2.new(1, -92, 0, 13)
 CollapseButton.BackgroundColor3 = Color3.fromRGB(44, 44, 44)
 CollapseButton.AutoButtonColor = false
 CollapseButton.Text = "—"
@@ -1549,32 +1549,6 @@ addToggle(SettingsPage, "Anti AFK", "Попытка предотвратить A
     end
 end)
 
--- [INVIS] Invisibility: прозрачен для других, виден себе, всегда третье лицо
-addToggle(SettingsPage, "Invisibility", "Прозрачный для других, видно себя со стороны", "Invisible", function(on)
-    invisT.enabled = on
-    local character = LocalPlayer.Character
-
-    pcall(function()
-        LocalPlayer.CameraMode = Enum.CameraMode.Classic
-    end)
-
-    if not character then
-        notify(on and "Невидимость ВКЛ" or "Невидимость ВЫКЛ")
-        return
-    end
-    for _, obj in ipairs(character:GetDescendants()) do
-        if obj:IsA("BasePart") then
-            obj.Transparency = on and 1 or 0
-            obj.LocalTransparencyModifier = 0
-        elseif obj:IsA("Decal") or obj:IsA("Texture") then
-            obj.Transparency = on and 1 or 0
-        elseif obj:IsA("Highlight") then
-            obj.Enabled = not on
-        end
-    end
-    notify(on and "Невидимость ВКЛ — третье лицо" or "Невидимость ВЫКЛ")
-end)
-
 -- [NOCLIP] проход сквозь стены
 addToggle(SettingsPage, "Noclip", "Проход сквозь стены (с риском кика)", "Noclip", function(on)
     local character = LocalPlayer.Character
@@ -1689,25 +1663,8 @@ end, true)
 addAction(SettingsPage, "Unload Script", "UNLOAD", function()
     Unloaded = true
     Config.AutoShot = false
-    Config.Invisible = false
     Config.Noclip = false
 
-    -- [INVIS] restore transparency
-    if invisT.old then
-        local character = LocalPlayer.Character
-        if character then
-            for _, obj in ipairs(character:GetDescendants()) do
-                if obj:IsA("BasePart") then
-                    obj.Transparency = 0
-                elseif obj:IsA("Decal") or obj:IsA("Texture") then
-                    obj.Transparency = 0
-                end
-            end
-        end
-        invisT.old = false
-    end
-
-    -- [NOCLIP] restore collisions
     local character = LocalPlayer.Character
     if character then
         for _, obj in ipairs(character:GetDescendants()) do
@@ -1716,10 +1673,6 @@ addAction(SettingsPage, "Unload Script", "UNLOAD", function()
             end
         end
     end
-
-    pcall(function()
-        LocalPlayer.CameraMode = Enum.CameraMode.Classic
-    end)
 
     for _, connection in ipairs(Connections) do
         pcall(function() connection:Disconnect() end)
@@ -1740,6 +1693,7 @@ addAction(SettingsPage, "Unload Script", "UNLOAD", function()
 end, true)
 
 local FooterLine = Instance.new("Frame")
+FooterLine.Name = "FooterLine"
 FooterLine.Size = UDim2.new(1, -24, 0, 1)
 FooterLine.Position = UDim2.new(0, 12, 1, -28)
 FooterLine.BackgroundColor3 = Theme.Stroke
@@ -1749,6 +1703,7 @@ FooterLine.ZIndex = 6
 FooterLine.Parent = Main
 
 local Status = Instance.new("TextLabel")
+Status.Name = "StatusBar"
 Status.Size = UDim2.new(1, -20, 0, 20)
 Status.Position = UDim2.new(0, 10, 1, -25)
 Status.BackgroundTransparency = 1
@@ -1789,6 +1744,9 @@ track(UserInputService.InputEnded:Connect(function(input)
     end
 end))
 
+-- === СВЁРНУТОЕ МЕНЮ ===
+-- Полностью чёрный фон, белый текст, скругления по краям, чуть прозрачный.
+-- Убираются: торнадо-эмодзи, подпись, нижняя линия, туман и градиент.
 CollapseButton.MouseButton1Click:Connect(function()
     Collapsed = not Collapsed
     CollapseButton.Text = Collapsed and "+" or "—"
@@ -1796,20 +1754,27 @@ CollapseButton.MouseButton1Click:Connect(function()
     Status.Visible = not Collapsed
     FooterLine.Visible = not Collapsed
 
-    -- свёрнутое меню: чёрный фон, белый текст, без эмодзи и подписи
     Tornado.Visible = not Collapsed
     Subtitle.Visible = not Collapsed
 
     if Collapsed then
+        -- ЧИСТО ЧЁРНЫЙ фон, слегка прозрачный (0.12)
         HeaderBg.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
         headerGradient.Enabled = false
         Background.Visible = false
-        Main.BackgroundTransparency = 0
+        HeaderLine.Visible = false
+        Main.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        Main.BackgroundTransparency = 0.12
+        -- Скрываем белые полосы-обводки на время свёрнутого вида
+        mainStroke.Enabled = false
     else
         HeaderBg.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
         headerGradient.Enabled = true
         Background.Visible = true
+        HeaderLine.Visible = true
+        Main.BackgroundColor3 = Theme.Window
         Main.BackgroundTransparency = Config.Transparency
+        mainStroke.Enabled = true
     end
 
     showTab(CurrentTab)
@@ -1843,7 +1808,7 @@ track(RunService.RenderStepped:Connect(function(dt)
     end
 end))
 
--- ESP + trade panel + anti-fling + [INVIS] + [NOCLIP]
+-- ESP + trade panel + anti-fling + [NOCLIP]
 local lastRefresh = 0
 track(RunService.Heartbeat:Connect(function()
     if Unloaded then return end
@@ -1872,46 +1837,10 @@ track(RunService.Heartbeat:Connect(function()
         end
     end
 
-    -- [INVIS] transparency sync + third person lock
-    invisT.enabled = Config.Invisible
-    local character = LocalPlayer.Character
-    if character ~= lastInvisCharacter then
-        lastInvisCharacter = character
-        invisT.old = false
-    end
-    if character then
-        if Config.Invisible then
-            pcall(function()
-                if LocalPlayer.CameraMode ~= Enum.CameraMode.Classic then
-                    LocalPlayer.CameraMode = Enum.CameraMode.Classic
-                end
-            end)
-            for _, obj in ipairs(character:GetDescendants()) do
-                if obj:IsA("BasePart") then
-                    if obj.Transparency ~= 1 then obj.Transparency = 1 end
-                    if obj.LocalTransparencyModifier ~= 0 then
-                        obj.LocalTransparencyModifier = 0
-                    end
-                elseif obj:IsA("Decal") or obj:IsA("Texture") then
-                    if obj.Transparency ~= 1 then obj.Transparency = 1 end
-                elseif obj:IsA("Highlight") and obj.Enabled then
-                    obj.Enabled = false
-                end
-            end
-            invisT.old = true
-        elseif invisT.old then
-            for _, obj in ipairs(character:GetDescendants()) do
-                if obj:IsA("BasePart") then
-                    if obj.Transparency ~= 0 then obj.Transparency = 0 end
-                elseif obj:IsA("Decal") or obj:IsA("Texture") then
-                    if obj.Transparency ~= 0 then obj.Transparency = 0 end
-                end
-            end
-            invisT.old = false
-        end
-
-        -- [NOCLIP] проход сквозь стены
-        if Config.Noclip then
+    -- [NOCLIP] проход сквозь стены
+    if Config.Noclip then
+        local character = LocalPlayer.Character
+        if character then
             for _, obj in ipairs(character:GetDescendants()) do
                 if obj:IsA("BasePart") and obj.CanCollide then
                     obj.CanCollide = false
