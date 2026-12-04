@@ -1,5 +1,5 @@
 -- TORNADO HUB | MM2
--- STORM & FOG EDITION v2.5 (Black & White + ESP+ + Trade Value + Invis Third-Person)
+-- STORM & FOG EDITION v2.6 (Black & White + ESP+ + Trade Value + Invis Third-Person + Noclip)
 -- Delta Mobile
 
 local Players = game:GetService("Players")
@@ -40,6 +40,7 @@ local Defaults = {
     AutoSave = false,
     AutoShot = false,
     Invisible = false,
+    Noclip = false,
 }
 local Config = {}
 for k, v in pairs(Defaults) do Config[k] = v end
@@ -343,7 +344,7 @@ local Subtitle = Instance.new("TextLabel")
 Subtitle.Size = UDim2.new(0, 220, 0, 14)
 Subtitle.Position = UDim2.new(0, 16, 0, 33)
 Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "STORM & FOG  •  MM2  •  v2.5"
+Subtitle.Text = "STORM & FOG  •  MM2  •  v2.6"
 Subtitle.TextColor3 = Color3.fromRGB(190, 190, 190)
 Subtitle.TextSize = 10
 Subtitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -1513,7 +1514,9 @@ addAction(SettingsPage, "Menu Transparency", "CHANGE", function()
         end
     end
     Config.Transparency = values[nextIndex]
-    Main.BackgroundTransparency = Config.Transparency
+    if not Collapsed then
+        Main.BackgroundTransparency = Config.Transparency
+    end
     notify("Прозрачность: " .. tostring(Config.Transparency))
     if Config.AutoSave then saveConfig() end
 end)
@@ -1546,14 +1549,13 @@ addToggle(SettingsPage, "Anti AFK", "Попытка предотвратить A
     end
 end)
 
--- [INVIS] Invisibility toggle: прозрачен для других, виден себе, третье лицо
+-- [INVIS] Invisibility: прозрачен для других, виден себе, всегда третье лицо
 addToggle(SettingsPage, "Invisibility", "Прозрачный для других, видно себя со стороны", "Invisible", function(on)
     invisT.enabled = on
     local character = LocalPlayer.Character
 
-    -- камера: третье лицо при включении, первое при выключении
     pcall(function()
-        LocalPlayer.CameraMode = on and Enum.CameraMode.Classic or Enum.CameraMode.LockFirstPerson
+        LocalPlayer.CameraMode = Enum.CameraMode.Classic
     end)
 
     if not character then
@@ -1571,6 +1573,19 @@ addToggle(SettingsPage, "Invisibility", "Прозрачный для други�
         end
     end
     notify(on and "Невидимость ВКЛ — третье лицо" or "Невидимость ВЫКЛ")
+end)
+
+-- [NOCLIP] проход сквозь стены
+addToggle(SettingsPage, "Noclip", "Проход сквозь стены (с риском кика)", "Noclip", function(on)
+    local character = LocalPlayer.Character
+    if not on and character then
+        for _, obj in ipairs(character:GetDescendants()) do
+            if obj:IsA("BasePart") then
+                obj.CanCollide = true
+            end
+        end
+    end
+    notify(on and "Noclip ВКЛ" or "Noclip ВЫКЛ")
 end)
 
 section(SettingsPage, "TRADE VALUE")
@@ -1643,7 +1658,9 @@ section(SettingsPage, "CONFIG")
 addAction(SettingsPage, "Save Config", "SAVE", saveConfig)
 addAction(SettingsPage, "Load Config", "LOAD", function()
     loadConfig(false)
-    Main.BackgroundTransparency = Config.Transparency
+    if not Collapsed then
+        Main.BackgroundTransparency = Config.Transparency
+    end
     Scale.Scale = Config.Scale
     refreshAllToggles()
     applyAnimations()
@@ -1656,7 +1673,9 @@ addAction(SettingsPage, "Reset Config", "RESET", function()
     for k, v in pairs(Defaults) do
         Config[k] = v
     end
-    Main.BackgroundTransparency = Config.Transparency
+    if not Collapsed then
+        Main.BackgroundTransparency = Config.Transparency
+    end
     Scale.Scale = Config.Scale
     refreshAllToggles()
     applyAnimations()
@@ -1671,7 +1690,9 @@ addAction(SettingsPage, "Unload Script", "UNLOAD", function()
     Unloaded = true
     Config.AutoShot = false
     Config.Invisible = false
-    -- [INVIS] restore transparency + first person before unload
+    Config.Noclip = false
+
+    -- [INVIS] restore transparency
     if invisT.old then
         local character = LocalPlayer.Character
         if character then
@@ -1683,11 +1704,23 @@ addAction(SettingsPage, "Unload Script", "UNLOAD", function()
                 end
             end
         end
-        pcall(function()
-            LocalPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
-        end)
         invisT.old = false
     end
+
+    -- [NOCLIP] restore collisions
+    local character = LocalPlayer.Character
+    if character then
+        for _, obj in ipairs(character:GetDescendants()) do
+            if obj:IsA("BasePart") then
+                obj.CanCollide = true
+            end
+        end
+    end
+
+    pcall(function()
+        LocalPlayer.CameraMode = Enum.CameraMode.Classic
+    end)
+
     for _, connection in ipairs(Connections) do
         pcall(function() connection:Disconnect() end)
     end
@@ -1762,6 +1795,23 @@ CollapseButton.MouseButton1Click:Connect(function()
     TabBar.Visible = not Collapsed
     Status.Visible = not Collapsed
     FooterLine.Visible = not Collapsed
+
+    -- свёрнутое меню: чёрный фон, белый текст, без эмодзи и подписи
+    Tornado.Visible = not Collapsed
+    Subtitle.Visible = not Collapsed
+
+    if Collapsed then
+        HeaderBg.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        headerGradient.Enabled = false
+        Background.Visible = false
+        Main.BackgroundTransparency = 0
+    else
+        HeaderBg.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        headerGradient.Enabled = true
+        Background.Visible = true
+        Main.BackgroundTransparency = Config.Transparency
+    end
+
     showTab(CurrentTab)
     Main:TweenSize(
         Collapsed and UDim2.fromOffset(WINDOW_W, HEADER_H)
@@ -1793,7 +1843,7 @@ track(RunService.RenderStepped:Connect(function(dt)
     end
 end))
 
--- ESP refresh + trade panel + anti-fling + [INVIS] sync (третье лицо + прозрачность)
+-- ESP + trade panel + anti-fling + [INVIS] + [NOCLIP]
 local lastRefresh = 0
 track(RunService.Heartbeat:Connect(function()
     if Unloaded then return end
@@ -1831,7 +1881,6 @@ track(RunService.Heartbeat:Connect(function()
     end
     if character then
         if Config.Invisible then
-            -- держим третье лицо, если игра сбросила
             pcall(function()
                 if LocalPlayer.CameraMode ~= Enum.CameraMode.Classic then
                     LocalPlayer.CameraMode = Enum.CameraMode.Classic
@@ -1859,6 +1908,15 @@ track(RunService.Heartbeat:Connect(function()
                 end
             end
             invisT.old = false
+        end
+
+        -- [NOCLIP] проход сквозь стены
+        if Config.Noclip then
+            for _, obj in ipairs(character:GetDescendants()) do
+                if obj:IsA("BasePart") and obj.CanCollide then
+                    obj.CanCollide = false
+                end
+            end
         end
     end
 end))
