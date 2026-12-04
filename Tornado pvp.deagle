@@ -1,8 +1,7 @@
 
 --[[
-    TORNADO TEST HUB v1.1
+    TORNADO TEST HUB v1.2
     Только для собственной тестовой игры Roblox.
-    LocalScript в StarterPlayerScripts.
 ]]
 
 local Players = game:GetService("Players")
@@ -14,7 +13,6 @@ local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 local Settings = {
     ESP = false,
     AutoShoot = false,
-    Invisible = false,
     ShootDelay = 0.3
 }
 
@@ -22,8 +20,6 @@ local Highlights = {}
 local Connections = {}
 local lastShot = 0
 local autoShootConnection
-local invisibleConnection
-local OriginalTransparency = {}
 
 -- GUI
 local Gui = Instance.new("ScreenGui")
@@ -32,8 +28,8 @@ Gui.ResetOnSpawn = false
 Gui.Parent = PlayerGui
 
 local Main = Instance.new("Frame")
-Main.Size = UDim2.fromOffset(260, 260)
-Main.Position = UDim2.new(0.5, -130, 0.5, -130)
+Main.Size = UDim2.fromOffset(260, 220)
+Main.Position = UDim2.new(0.5, -130, 0.5, -110)
 Main.BackgroundColor3 = Color3.fromRGB(18, 18, 23)
 Main.BorderSizePixel = 0
 Main.Active = true
@@ -70,6 +66,7 @@ Close.Parent = Main
 
 Instance.new("UICorner", Close).CornerRadius = UDim.new(0, 7)
 
+-- TOGGLES
 local function makeToggle(text, y, callback)
     local button = Instance.new("TextButton")
     button.Size = UDim2.new(1, -24, 0, 43)
@@ -236,10 +233,7 @@ local function setAutoShoot(enabled)
 
     autoShootConnection = RunService.Heartbeat:Connect(function()
         if not Settings.AutoShoot then return end
-
-        if os.clock() - lastShot < Settings.ShootDelay then
-            return
-        end
+        if os.clock() - lastShot < Settings.ShootDelay then return end
 
         local target = getTargetUnderCrosshair()
         if not target then return end
@@ -249,83 +243,11 @@ local function setAutoShoot(enabled)
 
         lastShot = os.clock()
 
-        -- Работает, если тестовое оружие поддерживает Tool:Activate().
         pcall(function()
             tool:Activate()
         end)
     end)
 end
-
--- INVISIBLE (локальный эффект)
-local function hideObject(object)
-    if object:IsA("BasePart") then
-        if OriginalTransparency[object] == nil then
-            OriginalTransparency[object] =
-                object.LocalTransparencyModifier
-        end
-
-        object.LocalTransparencyModifier = 1
-
-    elseif object:IsA("Decal") or object:IsA("Texture") then
-        if OriginalTransparency[object] == nil then
-            OriginalTransparency[object] = object.Transparency
-        end
-
-        object.Transparency = 1
-    end
-end
-
-local function restoreVisibility()
-    for object, transparency in pairs(OriginalTransparency) do
-        if object and object.Parent then
-            if object:IsA("BasePart") then
-                object.LocalTransparencyModifier = transparency
-            elseif object:IsA("Decal") or object:IsA("Texture") then
-                object.Transparency = transparency
-            end
-        end
-    end
-
-    table.clear(OriginalTransparency)
-end
-
-local function setInvisible(enabled)
-    Settings.Invisible = enabled
-
-    if invisibleConnection then
-        invisibleConnection:Disconnect()
-        invisibleConnection = nil
-    end
-
-    restoreVisibility()
-
-    if not enabled then return end
-
-    local character = LocalPlayer.Character
-    if not character then return end
-
-    for _, object in ipairs(character:GetDescendants()) do
-        hideObject(object)
-    end
-
-    invisibleConnection = character.DescendantAdded:Connect(function(object)
-        if Settings.Invisible then
-            hideObject(object)
-        end
-    end)
-end
-
-LocalPlayer.CharacterAdded:Connect(function(character)
-    task.wait(0.5)
-
-    if Settings.Invisible then
-        setInvisible(true)
-    end
-
-    if Settings.ESP then
-        updateESP()
-    end
-end)
 
 -- КНОПКИ
 makeToggle("PLAYER ESP", 55, function(value)
@@ -335,20 +257,17 @@ end)
 
 makeToggle("AUTO SHOOT", 107, setAutoShoot)
 
-makeToggle("INVISIBLE", 159, setInvisible)
-
--- INFO
 local Info = Instance.new("TextLabel")
 Info.Size = UDim2.new(1, -24, 0, 25)
-Info.Position = UDim2.fromOffset(12, 220)
+Info.Position = UDim2.fromOffset(12, 165)
 Info.BackgroundTransparency = 1
-Info.Text = "TEST BUILD  |  v1.1"
+Info.Text = "TEST BUILD  |  v1.2"
 Info.TextColor3 = Color3.fromRGB(140, 140, 155)
 Info.Font = Enum.Font.Gotham
 Info.TextSize = 11
 Info.Parent = Main
 
--- СКРЫТИЕ И ОТКРЫТИЕ
+-- СВЁРНУТАЯ КНОПКА
 local Reopen = Instance.new("TextButton")
 Reopen.Size = UDim2.fromOffset(105, 38)
 Reopen.Position = UDim2.new(0, 15, 0.5, 0)
@@ -358,6 +277,8 @@ Reopen.TextColor3 = Color3.new(1, 1, 1)
 Reopen.Font = Enum.Font.GothamBold
 Reopen.TextSize = 13
 Reopen.Visible = false
+Reopen.Active = true
+Reopen.Draggable = true
 Reopen.Parent = Gui
 
 Instance.new("UICorner", Reopen).CornerRadius = UDim.new(0, 9)
@@ -372,4 +293,4 @@ Reopen.Activated:Connect(function()
     Reopen.Visible = false
 end)
 
-print("Tornado Test Hub v1.1 loaded")
+print("Tornado Test Hub v1.2 loaded")
