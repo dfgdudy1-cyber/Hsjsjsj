@@ -1,5 +1,5 @@
 -- TORNADO HUB | MM2
--- STORM & FOG EDITION v2.4 (Black & White + ESP+ + Trade Value + Invis Stand)
+-- STORM & FOG EDITION v2.5 (Black & White + ESP+ + Trade Value + Invis Third-Person)
 -- Delta Mobile
 
 local Players = game:GetService("Players")
@@ -343,7 +343,7 @@ local Subtitle = Instance.new("TextLabel")
 Subtitle.Size = UDim2.new(0, 220, 0, 14)
 Subtitle.Position = UDim2.new(0, 16, 0, 33)
 Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "STORM & FOG  •  MM2  •  v2.4"
+Subtitle.Text = "STORM & FOG  •  MM2  •  v2.5"
 Subtitle.TextColor3 = Color3.fromRGB(190, 190, 190)
 Subtitle.TextSize = 10
 Subtitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -1546,38 +1546,31 @@ addToggle(SettingsPage, "Anti AFK", "Попытка предотвратить A
     end
 end)
 
--- [INVIS] Invisibility toggle: anchors character, lifts camera
-addToggle(SettingsPage, "Invisibility", "Персонаж замирает на месте, камера сверху", "Invisible", function(on)
+-- [INVIS] Invisibility toggle: прозрачен для других, виден себе, третье лицо
+addToggle(SettingsPage, "Invisibility", "Прозрачный для других, видно себя со стороны", "Invisible", function(on)
     invisT.enabled = on
     local character = LocalPlayer.Character
-    local hrp = character and character:FindFirstChild("HumanoidRootPart")
-    local hum = character and character:FindFirstChildOfClass("Humanoid")
-    if on then
-        if hrp and not invisT.old then
-            invisT.loc = hrp.CFrame
-            invisT.old = true
-            invisT.fling = false
-            hrp.Anchored = true
-            hrp.CFrame = invisT.loc
-        end
-        if hum then
-            hum.CameraOffset = Vector3.new(0, 8, 0)
-        end
-        notify("Невидимость ВКЛ — персонаж стоит, камера сверху")
-    else
-        if hrp then
-            hrp.Anchored = false
-            if invisT.old and not invisT.fling then
-                pcall(function() hrp.CFrame = invisT.loc end)
-            end
-        end
-        if hum then
-            hum.CameraOffset = Vector3.new(0, 0, 0)
-        end
-        invisT.old = false
-        invisT.fling = false
-        notify("Невидимость ВЫКЛ")
+
+    -- камера: третье лицо при включении, первое при выключении
+    pcall(function()
+        LocalPlayer.CameraMode = on and Enum.CameraMode.Classic or Enum.CameraMode.LockFirstPerson
+    end)
+
+    if not character then
+        notify(on and "Невидимость ВКЛ" or "Невидимость ВЫКЛ")
+        return
     end
+    for _, obj in ipairs(character:GetDescendants()) do
+        if obj:IsA("BasePart") then
+            obj.Transparency = on and 1 or 0
+            obj.LocalTransparencyModifier = 0
+        elseif obj:IsA("Decal") or obj:IsA("Texture") then
+            obj.Transparency = on and 1 or 0
+        elseif obj:IsA("Highlight") then
+            obj.Enabled = not on
+        end
+    end
+    notify(on and "Невидимость ВКЛ — третье лицо" or "Невидимость ВЫКЛ")
 end)
 
 section(SettingsPage, "TRADE VALUE")
@@ -1678,22 +1671,22 @@ addAction(SettingsPage, "Unload Script", "UNLOAD", function()
     Unloaded = true
     Config.AutoShot = false
     Config.Invisible = false
-    -- [INVIS] restore before unload
+    -- [INVIS] restore transparency + first person before unload
     if invisT.old then
         local character = LocalPlayer.Character
-        local hrp = character and character:FindFirstChild("HumanoidRootPart")
-        local hum = character and character:FindFirstChildOfClass("Humanoid")
-        if hrp then
-            hrp.Anchored = false
-            if not invisT.fling then
-                pcall(function() hrp.CFrame = invisT.loc end)
+        if character then
+            for _, obj in ipairs(character:GetDescendants()) do
+                if obj:IsA("BasePart") then
+                    obj.Transparency = 0
+                elseif obj:IsA("Decal") or obj:IsA("Texture") then
+                    obj.Transparency = 0
+                end
             end
         end
-        if hum then
-            hum.CameraOffset = Vector3.new(0, 0, 0)
-        end
+        pcall(function()
+            LocalPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
+        end)
         invisT.old = false
-        invisT.fling = false
     end
     for _, connection in ipairs(Connections) do
         pcall(function() connection:Disconnect() end)
@@ -1780,7 +1773,7 @@ CollapseButton.MouseButton1Click:Connect(function()
     )
 end)
 
--- FPS + ping (без блокировки камеры — невидимость работает через CameraOffset)
+-- FPS + ping
 track(RunService.RenderStepped:Connect(function(dt)
     if Unloaded then return end
     frameCount = frameCount + 1
@@ -1800,7 +1793,7 @@ track(RunService.RenderStepped:Connect(function(dt)
     end
 end))
 
--- ESP refresh + trade panel + anti-fling + [INVIS] state management
+-- ESP refresh + trade panel + anti-fling + [INVIS] sync (третье лицо + прозрачность)
 local lastRefresh = 0
 track(RunService.Heartbeat:Connect(function()
     if Unloaded then return end
@@ -1829,41 +1822,44 @@ track(RunService.Heartbeat:Connect(function()
         end
     end
 
-    -- [INVIS] state management: anchor + camera offset
+    -- [INVIS] transparency sync + third person lock
     invisT.enabled = Config.Invisible
     local character = LocalPlayer.Character
     if character ~= lastInvisCharacter then
         lastInvisCharacter = character
         invisT.old = false
-        invisT.fling = false
     end
-
-    if Config.Invisible then
-        local hrp = character and character:FindFirstChild("HumanoidRootPart")
-        local hum = character and character:FindFirstChildOfClass("Humanoid")
-        if hrp and not invisT.old then
-            invisT.loc = hrp.CFrame
-            invisT.old = true
-            hrp.Anchored = true
-            hrp.CFrame = invisT.loc
-        end
-        if hum then
-            hum.CameraOffset = Vector3.new(0, 8, 0)
-        end
-    elseif invisT.old then
-        local hrp = character and character:FindFirstChild("HumanoidRootPart")
-        local hum = character and character:FindFirstChildOfClass("Humanoid")
-        if hrp then
-            hrp.Anchored = false
-            if not invisT.fling then
-                pcall(function() hrp.CFrame = invisT.loc end)
+    if character then
+        if Config.Invisible then
+            -- держим третье лицо, если игра сбросила
+            pcall(function()
+                if LocalPlayer.CameraMode ~= Enum.CameraMode.Classic then
+                    LocalPlayer.CameraMode = Enum.CameraMode.Classic
+                end
+            end)
+            for _, obj in ipairs(character:GetDescendants()) do
+                if obj:IsA("BasePart") then
+                    if obj.Transparency ~= 1 then obj.Transparency = 1 end
+                    if obj.LocalTransparencyModifier ~= 0 then
+                        obj.LocalTransparencyModifier = 0
+                    end
+                elseif obj:IsA("Decal") or obj:IsA("Texture") then
+                    if obj.Transparency ~= 1 then obj.Transparency = 1 end
+                elseif obj:IsA("Highlight") and obj.Enabled then
+                    obj.Enabled = false
+                end
             end
+            invisT.old = true
+        elseif invisT.old then
+            for _, obj in ipairs(character:GetDescendants()) do
+                if obj:IsA("BasePart") then
+                    if obj.Transparency ~= 0 then obj.Transparency = 0 end
+                elseif obj:IsA("Decal") or obj:IsA("Texture") then
+                    if obj.Transparency ~= 0 then obj.Transparency = 0 end
+                end
+            end
+            invisT.old = false
         end
-        if hum then
-            hum.CameraOffset = Vector3.new(0, 0, 0)
-        end
-        invisT.old = false
-        invisT.fling = false
     end
 end))
 
