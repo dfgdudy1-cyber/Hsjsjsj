@@ -1,7 +1,7 @@
 
 --[[
-    TORNADO TEST HUB v1.3
-    Для собственной тестовой игры Roblox.
+    TORNADO TEST HUB v1.4
+    Для собственного тестового Roblox-плейса.
     LocalScript в StarterPlayerScripts.
 ]]
 
@@ -20,8 +20,8 @@ local Settings = {
 
 local Highlights = {}
 local Connections = {}
-local lastShot = 0
 local autoShootConnection
+local lastShot = 0
 
 -- GUI
 local Gui = Instance.new("ScreenGui")
@@ -42,7 +42,6 @@ Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
 
 local Stroke = Instance.new("UIStroke")
 Stroke.Color = Color3.fromRGB(75, 75, 95)
-Stroke.Thickness = 1
 Stroke.Parent = Main
 
 local Title = Instance.new("TextLabel")
@@ -68,7 +67,7 @@ Close.Parent = Main
 
 Instance.new("UICorner", Close).CornerRadius = UDim.new(0, 7)
 
--- TOGGLE BUTTON
+-- TOGGLES
 local function makeToggle(text, y, callback)
     local button = Instance.new("TextButton")
     button.Size = UDim2.new(1, -24, 0, 43)
@@ -84,7 +83,7 @@ local function makeToggle(text, y, callback)
     local enabled = false
 
     local function update()
-        button.Text = text .. "  [" .. (enabled and "ON" or "OFF") .. "]"
+        button.Text = text .. " [" .. (enabled and "ON" or "OFF") .. "]"
         button.BackgroundColor3 = enabled
             and Color3.fromRGB(30, 115, 75)
             or Color3.fromRGB(42, 42, 51)
@@ -172,7 +171,7 @@ Players.PlayerRemoving:Connect(function(player)
     end
 end)
 
--- AUTO SHOOT
+-- AUTO SHOOT: TEST TARGET DETECTION
 local function getTargetUnderCrosshair()
     local camera = workspace.CurrentCamera
     if not camera then return nil end
@@ -231,12 +230,14 @@ local function setAutoShoot(enabled)
         autoShootConnection = nil
     end
 
+    lastShot = 0
+
     if not enabled then return end
 
     autoShootConnection = RunService.Heartbeat:Connect(function()
         if not Settings.AutoShoot then return end
 
-        local delay = math.clamp(Settings.ShootDelay, 0, 0.5)
+        local delay = math.clamp(Settings.ShootDelay, 0.1, 0.5)
 
         if os.clock() - lastShot < delay then
             return
@@ -251,6 +252,7 @@ local function setAutoShoot(enabled)
         lastShot = os.clock()
 
         -- Для собственного тестового оружия.
+        -- Повторная активация зависит от его системы стрельбы.
         pcall(function()
             tool:Activate()
         end)
@@ -269,7 +271,7 @@ local Info = Instance.new("TextLabel")
 Info.Size = UDim2.new(1, -24, 0, 25)
 Info.Position = UDim2.fromOffset(12, 165)
 Info.BackgroundTransparency = 1
-Info.Text = "TEST BUILD | v1.3"
+Info.Text = "TEST BUILD | v1.4"
 Info.TextColor3 = Color3.fromRGB(140, 140, 155)
 Info.Font = Enum.Font.Gotham
 Info.TextSize = 11
@@ -355,10 +357,10 @@ UserInputService.InputEnded:Connect(function(input)
     end
 end)
 
--- CLOSE MENU
+-- CLOSE / OPEN
 Close.Activated:Connect(function()
     Main.Visible = false
     Reopen.Visible = true
 end)
 
-print("Tornado Test Hub v1.3 loaded")
+print("Tornado Test Hub v1.4 loaded")
