@@ -1,0 +1,197 @@
+
+--[[
+    TORNADO SKIN CHANGER v1.0
+    For your own Roblox game
+    LocalScript / StarterPlayerScripts
+]]
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+local Settings = {
+    Enabled = true,
+    SelectedColor = "Red"
+}
+
+local Colors = {
+    Red = Color3.fromRGB(255, 45, 45),
+    Blue = Color3.fromRGB(40, 120, 255),
+    Green = Color3.fromRGB(40, 220, 100),
+    Purple = Color3.fromRGB(170, 60, 255),
+    Gold = Color3.fromRGB(255, 190, 35),
+    Black = Color3.fromRGB(25, 25, 25),
+    White = Color3.fromRGB(245, 245, 245),
+    Pink = Color3.fromRGB(255, 90, 180)
+}
+
+local OriginalColors = {}
+
+local function getWeapon()
+    local character = LocalPlayer.Character
+    if not character then return nil end
+
+    for _, object in ipairs(character:GetChildren()) do
+        if object:IsA("Tool") then
+            return object
+        end
+    end
+
+    return nil
+end
+
+local function saveOriginal(tool)
+    OriginalColors = {}
+
+    for _, object in ipairs(tool:GetDescendants()) do
+        if object:IsA("BasePart") then
+            OriginalColors[object] = object.Color
+        end
+    end
+end
+
+local function applySkin()
+    local tool = getWeapon()
+
+    if not tool then
+        status.Text = "Equip a weapon first!"
+        return
+    end
+
+    local color = Colors[Settings.SelectedColor]
+    if not color then return end
+
+    for _, object in ipairs(tool:GetDescendants()) do
+        if object:IsA("BasePart") then
+            object.Color = color
+        end
+    end
+
+    status.Text = "Applied: " .. Settings.SelectedColor
+end
+
+local function resetSkin()
+    for part, color in pairs(OriginalColors) do
+        if part and part.Parent then
+            part.Color = color
+        end
+    end
+
+    status.Text = "Original skin restored"
+end
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "TornadoSkinChanger"
+gui.ResetOnSpawn = false
+gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local main = Instance.new("Frame")
+main.Size = UDim2.fromOffset(280, 340)
+main.Position = UDim2.new(0.5, -140, 0.5, -170)
+main.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+main.BorderSizePixel = 0
+main.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 12)
+corner.Parent = main
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -45, 0, 45)
+title.Position = UDim2.fromOffset(12, 0)
+title.BackgroundTransparency = 1
+title.Text = "TORNADO SKIN CHANGER"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.TextSize = 16
+title.Font = Enum.Font.GothamBold
+title.Parent = main
+
+local close = Instance.new("TextButton")
+close.Size = UDim2.fromOffset(35, 35)
+close.Position = UDim2.new(1, -40, 0, 5)
+close.BackgroundColor3 = Color3.fromRGB(180, 35, 35)
+close.Text = "X"
+close.TextColor3 = Color3.new(1, 1, 1)
+close.Font = Enum.Font.GothamBold
+close.TextSize = 16
+close.Parent = main
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -20, 0, 30)
+status.Position = UDim2.fromOffset(10, 48)
+status.BackgroundTransparency = 1
+status.Text = "Select a weapon skin"
+status.TextColor3 = Color3.fromRGB(180, 180, 180)
+status.TextSize = 12
+status.Font = Enum.Font.Gotham
+status.Parent = main
+
+local colorsFrame = Instance.new("Frame")
+colorsFrame.Size = UDim2.new(1, -20, 0, 175)
+colorsFrame.Position = UDim2.fromOffset(10, 85)
+colorsFrame.BackgroundTransparency = 1
+colorsFrame.Parent = main
+
+local grid = Instance.new("UIGridLayout")
+grid.CellSize = UDim2.fromOffset(120, 35)
+grid.CellPadding = UDim2.fromOffset(8, 7)
+grid.Parent = colorsFrame
+
+for name, color in pairs(Colors) do
+    local button = Instance.new("TextButton")
+    button.BackgroundColor3 = color
+    button.Text = name
+    button.TextColor3 = name == "White" and Color3.new(0,0,0) or Color3.new(1,1,1)
+    button.TextSize = 13
+    button.Font = Enum.Font.GothamBold
+    button.Parent = colorsFrame
+
+    local buttonCorner = Instance.new("UICorner")
+    buttonCorner.CornerRadius = UDim.new(0, 7)
+    buttonCorner.Parent = button
+
+    button.MouseButton1Click:Connect(function()
+        Settings.SelectedColor = name
+        status.Text = "Selected: " .. name
+    end)
+end
+
+local apply = Instance.new("TextButton")
+apply.Size = UDim2.new(1, -20, 0, 38)
+apply.Position = UDim2.fromOffset(10, 270)
+apply.BackgroundColor3 = Color3.fromRGB(40, 150, 75)
+apply.Text = "APPLY SKIN"
+apply.TextColor3 = Color3.new(1, 1, 1)
+apply.Font = Enum.Font.GothamBold
+apply.TextSize = 14
+apply.Parent = main
+
+local reset = Instance.new("TextButton")
+reset.Size = UDim2.new(1, -20, 0, 28)
+reset.Position = UDim2.fromOffset(10, 312)
+reset.BackgroundColor3 = Color3.fromRGB(55, 55, 55)
+reset.Text = "RESET SKIN"
+reset.TextColor3 = Color3.new(1, 1, 1)
+reset.Font = Enum.Font.GothamBold
+reset.TextSize = 12
+reset.Parent = main
+
+apply.MouseButton1Click:Connect(function()
+    local tool = getWeapon()
+    if tool then
+        saveOriginal(tool)
+        applySkin()
+    else
+        status.Text = "Equip a weapon first!"
+    end
+end)
+
+reset.MouseButton1Click:Connect(resetSkin)
+
+local minimized = false
+
+close.MouseButton1Click:Connect(function()
+    gui:Destroy()
+end)
+
+print("TORNADO SKIN CHANGER loaded!")
