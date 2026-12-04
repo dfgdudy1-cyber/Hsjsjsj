@@ -1,8 +1,7 @@
 
 --[[
-    TORNADO TEST HUB v1.4
-    Для собственного тестового Roblox-плейса.
-    LocalScript в StarterPlayerScripts.
+    TORNADO TEST HUB v2.0
+    LocalScript / StarterPlayerScripts
 ]]
 
 local Players = game:GetService("Players")
@@ -15,12 +14,17 @@ local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 local Settings = {
     ESP = false,
     AutoShoot = false,
-    ShootDelay = 0.1
+    ShootDelay = 0.1,
+    Spin = false,
+    SpinSpeed = 360,
+    ThirdPerson = true,
+    CameraDistance = 10
 }
 
 local Highlights = {}
 local Connections = {}
 local autoShootConnection
+local spinConnection
 local lastShot = 0
 
 -- GUI
@@ -30,8 +34,8 @@ Gui.ResetOnSpawn = false
 Gui.Parent = PlayerGui
 
 local Main = Instance.new("Frame")
-Main.Size = UDim2.fromOffset(260, 220)
-Main.Position = UDim2.new(0.5, -130, 0.5, -110)
+Main.Size = UDim2.fromOffset(280, 390)
+Main.Position = UDim2.new(0.5, -140, 0.5, -195)
 Main.BackgroundColor3 = Color3.fromRGB(18, 18, 23)
 Main.BorderSizePixel = 0
 Main.Active = true
@@ -67,20 +71,20 @@ Close.Parent = Main
 
 Instance.new("UICorner", Close).CornerRadius = UDim.new(0, 7)
 
--- TOGGLES
-local function makeToggle(text, y, callback)
+-- UI HELPERS
+local function makeToggle(text, y, initial, callback)
     local button = Instance.new("TextButton")
-    button.Size = UDim2.new(1, -24, 0, 43)
+    button.Size = UDim2.new(1, -24, 0, 38)
     button.Position = UDim2.fromOffset(12, y)
     button.BackgroundColor3 = Color3.fromRGB(42, 42, 51)
     button.TextColor3 = Color3.new(1, 1, 1)
     button.Font = Enum.Font.GothamSemibold
-    button.TextSize = 14
+    button.TextSize = 13
     button.Parent = Main
 
     Instance.new("UICorner", button).CornerRadius = UDim.new(0, 8)
 
-    local enabled = false
+    local enabled = initial or false
 
     local function update()
         button.Text = text .. " [" .. (enabled and "ON" or "OFF") .. "]"
@@ -97,6 +101,44 @@ local function makeToggle(text, y, callback)
 
     update()
     return button
+end
+
+local function makeLabel(text, y)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -24, 0, 22)
+    label.Position = UDim2.fromOffset(12, y)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.fromRGB(190, 190, 200)
+    label.Font = Enum.Font.Gotham
+    label.TextSize = 12
+    label.Parent = Main
+    return label
+end
+
+local function makeAdjustButtons(y, minusText, plusText, onMinus, onPlus)
+    local minus = Instance.new("TextButton")
+    minus.Size = UDim2.fromOffset(55, 28)
+    minus.Position = UDim2.fromOffset(18, y)
+    minus.Text = minusText
+    minus.Parent = Main
+
+    local plus = Instance.new("TextButton")
+    plus.Size = UDim2.fromOffset(55, 28)
+    plus.Position = UDim2.new(1, -73, 0, y)
+    plus.Text = plusText
+    plus.Parent = Main
+
+    for _, button in ipairs({minus, plus}) do
+        button.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
+        button.TextColor3 = Color3.new(1, 1, 1)
+        button.Font = Enum.Font.GothamBold
+        button.TextSize = 16
+        Instance.new("UICorner", button).CornerRadius = UDim.new(0, 6)
+    end
+
+    minus.Activated:Connect(onMinus)
+    plus.Activated:Connect(onPlus)
 end
 
 -- PLAYER ESP
@@ -171,7 +213,7 @@ Players.PlayerRemoving:Connect(function(player)
     end
 end)
 
--- AUTO SHOOT: TEST TARGET DETECTION
+-- AUTO SHOOT: OWN TEST GAME
 local function getTargetUnderCrosshair()
     local camera = workspace.CurrentCamera
     if not camera then return nil end
@@ -201,12 +243,12 @@ local function getTargetUnderCrosshair()
         return nil
     end
 
-    local player = Players:GetPlayerFromCharacter(model)
-    if not player or player == LocalPlayer then
+    local targetPlayer = Players:GetPlayerFromCharacter(model)
+    if not targetPlayer or targetPlayer == LocalPlayer then
         return nil
     end
 
-    return player
+    return targetPlayer
 end
 
 local function getEquippedTool()
@@ -237,9 +279,7 @@ local function setAutoShoot(enabled)
     autoShootConnection = RunService.Heartbeat:Connect(function()
         if not Settings.AutoShoot then return end
 
-        local delay = math.clamp(Settings.ShootDelay, 0.1, 0.5)
-
-        if os.clock() - lastShot < delay then
+        if os.clock() - lastShot < Settings.ShootDelay then
             return
         end
 
@@ -251,27 +291,111 @@ local function setAutoShoot(enabled)
 
         lastShot = os.clock()
 
-        -- Для собственного тестового оружия.
-        -- Повторная активация зависит от его системы стрельбы.
         pcall(function()
             tool:Activate()
         end)
     end)
 end
 
--- MENU BUTTONS
-makeToggle("PLAYER ESP", 55, function(value)
+-- SPIN
+local function stopSpin()
+    Settings.Spin = false
+
+    if spinConnection then
+        spinConnection:Disconnect()
+        spinConnection = nil
+    end
+end
+
+local function startSpin()
+    stopSpin()
+
+    local character = LocalPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+
+    if not root then return end
+
+    Settings.Spin = true
+
+    spinConnection = RunService.Heartbeat:Connect(function(dt)
+        if not Settings.Spin then return end
+
+        character = LocalPlayer.Character
+        root = character and character:FindFirstChild("HumanoidRootPart")
+
+        if not root then
+            stopSpin()
+            return
+        end
+
+        local angle = math.rad(Settings.SpinSpeed) * dt
+
+        root.CFrame = root.CFrame * CFrame.Angles(0, angle, 0)
+    end)
+end
+
+-- THIRD PERSON
+local function updateCamera()
+    local camera = workspace.CurrentCamera
+    if not camera then return end
+
+    if Settings.ThirdPerson then
+        LocalPlayer.CameraMode = Enum.CameraMode.Classic
+        LocalPlayer.CameraMinZoomDistance = Settings.CameraDistance
+        LocalPlayer.CameraMaxZoomDistance = Settings.CameraDistance
+    else
+        LocalPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
+    end
+end
+
+-- MENU
+makeToggle("PLAYER ESP", 48, false, function(value)
     Settings.ESP = value
     updateESP()
 end)
 
-makeToggle("AUTO SHOOT", 107, setAutoShoot)
+makeToggle("AUTO SHOOT", 91, false, setAutoShoot)
+
+makeToggle("SPIN", 134, false, function(value)
+    if value then
+        startSpin()
+    else
+        stopSpin()
+    end
+end)
+
+local spinLabel = makeLabel("SPIN SPEED: 360°/s", 177)
+
+makeAdjustButtons(199, "-", "+", function()
+    Settings.SpinSpeed = math.max(30, Settings.SpinSpeed - 30)
+    spinLabel.Text = "SPIN SPEED: " .. Settings.SpinSpeed .. "°/s"
+end, function()
+    Settings.SpinSpeed = math.min(1080, Settings.SpinSpeed + 30)
+    spinLabel.Text = "SPIN SPEED: " .. Settings.SpinSpeed .. "°/s"
+end)
+
+makeToggle("THIRD PERSON", 235, true, function(value)
+    Settings.ThirdPerson = value
+    updateCamera()
+end)
+
+local cameraLabel = makeLabel("CAMERA DISTANCE: 10", 278)
+
+makeAdjustButtons(300, "-", "+", function()
+    Settings.CameraDistance = math.max(5, Settings.CameraDistance - 1)
+    cameraLabel.Text = "CAMERA DISTANCE: " .. Settings.CameraDistance
+    updateCamera()
+end, function()
+    Settings.CameraDistance = math.min(20, Settings.CameraDistance + 1)
+    cameraLabel.Text = "CAMERA DISTANCE: " .. Settings.CameraDistance
+    updateCamera()
+end)
 
 local Info = Instance.new("TextLabel")
-Info.Size = UDim2.new(1, -24, 0, 25)
-Info.Position = UDim2.fromOffset(12, 165)
+Info.Size = UDim2.new(1, -24, 0, 20)
+Info.Position = UDim2.fromOffset(12, 342)
 Info.BackgroundTransparency = 1
-Info.Text = "TEST BUILD | v1.4"
+Info.Text = "TORNADO HUB | v2.0"
 Info.TextColor3 = Color3.fromRGB(140, 140, 155)
 Info.Font = Enum.Font.Gotham
 Info.TextSize = 11
@@ -357,10 +481,21 @@ UserInputService.InputEnded:Connect(function(input)
     end
 end)
 
--- CLOSE / OPEN
 Close.Activated:Connect(function()
     Main.Visible = false
     Reopen.Visible = true
 end)
 
-print("Tornado Test Hub v1.4 loaded")
+-- CHARACTER RESPAWN
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(0.5)
+    updateCamera()
+
+    if Settings.Spin then
+        startSpin()
+    end
+end)
+
+updateCamera()
+
+print("TORNADO HUB v2.0 loaded")
