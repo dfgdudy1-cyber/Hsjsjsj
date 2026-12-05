@@ -1,5 +1,5 @@
 -- TORNADO HUB | MM2
--- STORM & FOG EDITION v3.0 (ESP+ + Trade Value + Noclip + Invis Desync + Anti-Fling)
+-- STORM & FOG EDITION v3.1 (ESP+ + Trade Value + Noclip + Invis Desync + Anti-Fling)
 -- Delta Mobile
 
 local Players = game:GetService("Players")
@@ -27,6 +27,7 @@ local Defaults = {
     LockMenu = false,
     ShowFPS = true,
     ShowPing = true,
+    AntiFling = false,
     AntiAFK = false,
     Transparency = 0.05,
     Scale = 1,
@@ -372,7 +373,7 @@ Subtitle.Name = "Subtitle"
 Subtitle.Size = UDim2.new(0, 220, 0, 14)
 Subtitle.Position = UDim2.new(0, 18, 0, 33)
 Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "STORM & FOG  •  MM2  •  v3.0"
+Subtitle.Text = "STORM & FOG  •  MM2  •  v3.1"
 Subtitle.TextColor3 = Color3.fromRGB(190, 190, 190)
 Subtitle.TextSize = 10
 Subtitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -403,6 +404,7 @@ local StrokeTween = TweenService:Create(
 )
 
 local CollapseButton = Instance.new("TextButton")
+CollapseButton.Name = "CollapseButton"
 CollapseButton.Size = UDim2.fromOffset(30, 28)
 CollapseButton.Position = UDim2.new(1, -92, 0, 13)
 CollapseButton.BackgroundColor3 = Color3.fromRGB(44, 44, 44)
@@ -1368,11 +1370,10 @@ end)
 
 section(SettingsPage, "PLAYER")
 
--- [ANTI-FLING] Отключает коллизии у чужих игроков (только на нашем клиенте)
+-- [ANTI-FLING] Отключает коллизии у чужих игроков
 addToggle(SettingsPage, "Anti-Fling", "Защита от флинга (коллизии чужих тел)", "AntiFling", function(on)
     notify(on and "Anti-Fling ВКЛ" or "Anti-Fling ВЫКЛ")
     if not on then
-        -- Возвращаем коллизии на всех чужих персонажах
         for _, player in ipairs(Players:GetPlayers()) do
             if player ~= LocalPlayer and player.Character then
                 for _, part in ipairs(player.Character:GetDescendants()) do
@@ -1391,7 +1392,7 @@ addToggle(SettingsPage, "Anti AFK", "Попытка предотвратить A
     end
 end)
 
--- [INVIS] Desync invisibility: телепорт в фейковую точку на 1 кадр
+-- [INVIS] Desync invisibility
 addToggle(SettingsPage, "Invisibility", "Desync невидимость (телепорт в фейк-точку)", "Invisible", function(on)
     invisT.enabled = on
     if not on and invisT.old then
@@ -1408,7 +1409,7 @@ addToggle(SettingsPage, "Invisibility", "Desync невидимость (теле
     notify(on and "Невидимость ВКЛ (desync)" or "Невидимость ВЫКЛ")
 end)
 
--- [NOCLIP] проход сквозь стены
+-- [NOCLIP]
 addToggle(SettingsPage, "Noclip", "Проход сквозь стены", "Noclip", function(on)
     local character = LocalPlayer.Character
     if not on and character then
@@ -1525,7 +1526,6 @@ addAction(SettingsPage, "Unload Script", "UNLOAD", function()
     Config.AntiFling = false
     Config.Invisible = false
 
-    -- restore transparency
     if invisT.old then
         local character = LocalPlayer.Character
         if character then
@@ -1538,7 +1538,6 @@ addAction(SettingsPage, "Unload Script", "UNLOAD", function()
         invisT.old = false
     end
 
-    -- restore collisions
     local character = LocalPlayer.Character
     if character then
         for _, obj in ipairs(character:GetDescendants()) do
@@ -1598,75 +1597,115 @@ Status.TextXAlignment = Enum.TextXAlignment.Center
 Status.ZIndex = 6
 Status.Parent = Main
 
-track(Header.InputBegan:Connect(function(input)
+-- ============================================================
+-- [DRAG + COLLAPSE] Через UserInputService — игнорирует z-index
+-- ============================================================
+local function pointInRect(p, rectPos, rectSize)
+    return p.X >= rectPos.X and p.X <= rectPos.X + rectSize.X
+        and p.Y >= rectPos.Y and p.Y <= rectPos.Y + rectSize.Y
+end
+
+local collapseTouchPending = false
+local dragTouchActive = false
+
+local function doCollapseToggle()
+    pcall(function()
+        Collapsed = not Collapsed
+        CollapseButton.Text = Collapsed and "+" or "—"
+        TabBar.Visible = not Collapsed
+        Status.Visible = not Collapsed
+        FooterLine.Visible = not Collapsed
+        Tornado.Visible = not Collapsed
+        Subtitle.Visible = not Collapsed
+
+        if Collapsed then
+            HeaderBg.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+            headerGradient.Enabled = false
+            Background.Visible = false
+            HeaderLine.Visible = false
+            Main.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+            Main.BackgroundTransparency = 0.12
+            pcall(function() mainStroke.Enabled = false end)
+        else
+            HeaderBg.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+            headerGradient.Enabled = true
+            Background.Visible = true
+            HeaderLine.Visible = true
+            Main.BackgroundColor3 = Theme.Window
+            Main.BackgroundTransparency = Config.Transparency
+            pcall(function() mainStroke.Enabled = true end)
+        end
+
+        showTab(CurrentTab)
+        Main:TweenSize(
+            Collapsed and UDim2.fromOffset(WINDOW_W, HEADER_H)
+            or UDim2.fromOffset(WINDOW_W, WINDOW_H),
+            Enum.EasingDirection.Out,
+            Enum.EasingStyle.Quad,
+            0.18,
+            true
+        )
+    end)
+end
+
+track(UserInputService.InputBegan:Connect(function(input)
+    if input.UserInputType ~= Enum.UserInputType.MouseButton1
+        and input.UserInputType ~= Enum.UserInputType.Touch then return end
+
+    local clickPos = input.Position
+    local mainAbsPos = Main.AbsolutePosition
+    local mainAbsSize = Main.AbsoluteSize
+
+    if not pointInRect(clickPos, mainAbsPos, mainAbsSize) then return end
+
+    -- Клик по CollapseButton?
+    local cbPos = CollapseButton.AbsolutePosition
+    local cbSize = CollapseButton.AbsoluteSize
+    if pointInRect(clickPos, cbPos, cbSize) then
+        collapseTouchPending = true
+        return
+    end
+
+    -- Клик в шапке — драг
     if Config.LockMenu then return end
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
+    local headerBottom = mainAbsPos.Y + (HEADER_H * Scale.Scale)
+    if clickPos.Y >= mainAbsPos.Y and clickPos.Y <= headerBottom then
         dragging = true
-        dragStart = input.Position
+        dragTouchActive = true
+        dragStart = clickPos
         startPos = Main.Position
     end
 end))
 
 track(UserInputService.InputChanged:Connect(function(input)
-    if dragging and not Config.LockMenu and
-        (input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch) then
-        local delta = input.Position - dragStart
-        Main.Position = UDim2.new(
-            startPos.X.Scale, startPos.X.Offset + delta.X,
-            startPos.Y.Scale, startPos.Y.Offset + delta.Y
-        )
-    end
+    if not dragging or Config.LockMenu then return end
+    if input.UserInputType ~= Enum.UserInputType.MouseMovement
+        and input.UserInputType ~= Enum.UserInputType.Touch then return end
+
+    local delta = input.Position - dragStart
+    Main.Position = UDim2.new(
+        startPos.X.Scale, startPos.X.Offset + delta.X,
+        startPos.Y.Scale, startPos.Y.Offset + delta.Y
+    )
 end))
 
 track(UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = false
+    if input.UserInputType ~= Enum.UserInputType.MouseButton1
+        and input.UserInputType ~= Enum.UserInputType.Touch then return end
+
+    if collapseTouchPending then
+        local clickPos = input.Position
+        local cbPos = CollapseButton.AbsolutePosition
+        local cbSize = CollapseButton.AbsoluteSize
+        if pointInRect(clickPos, cbPos, cbSize) then
+            doCollapseToggle()
+        end
+        collapseTouchPending = false
     end
+
+    dragging = false
+    dragTouchActive = false
 end))
-
--- === СВЁРНУТОЕ МЕНЮ ===
--- Чёрный фон, белый текст, скруглённые края, чуть прозрачный, без эмодзи и подписи.
-CollapseButton.MouseButton1Click:Connect(function()
-    Collapsed = not Collapsed
-    CollapseButton.Text = Collapsed and "+" or "—"
-    TabBar.Visible = not Collapsed
-    Status.Visible = not Collapsed
-    FooterLine.Visible = not Collapsed
-
-    Tornado.Visible = not Collapsed
-    Subtitle.Visible = not Collapsed
-
-    if Collapsed then
-        HeaderBg.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-        headerGradient.Enabled = false
-        Background.Visible = false
-        HeaderLine.Visible = false
-        Main.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-        Main.BackgroundTransparency = 0.12
-        mainStroke.Enabled = false
-    else
-        HeaderBg.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        headerGradient.Enabled = true
-        Background.Visible = true
-        HeaderLine.Visible = true
-        Main.BackgroundColor3 = Theme.Window
-        Main.BackgroundTransparency = Config.Transparency
-        mainStroke.Enabled = true
-    end
-
-    showTab(CurrentTab)
-    Main:TweenSize(
-        Collapsed and UDim2.fromOffset(WINDOW_W, HEADER_H)
-        or UDim2.fromOffset(WINDOW_W, WINDOW_H),
-        Enum.EasingDirection.Out,
-        Enum.EasingStyle.Quad,
-        0.18,
-        true
-    )
-end)
 
 -- FPS + ping
 track(RunService.RenderStepped:Connect(function(dt)
@@ -1693,7 +1732,6 @@ local lastRefresh = 0
 track(RunService.Heartbeat:Connect(function()
     if Unloaded then return end
 
-    -- Обновление ESP / Trade (раз в ~0.3 сек)
     if os.clock() - lastRefresh > 0.3 then
         lastRefresh = os.clock()
         pcall(refreshAll)
@@ -1701,7 +1739,6 @@ track(RunService.Heartbeat:Connect(function()
         pcall(updateTradePanel)
     end
 
-    -- [NOCLIP] отключаем коллизии у СВОЕГО персонажа
     if Config.Noclip then
         local character = LocalPlayer.Character
         if character then
@@ -1713,7 +1750,6 @@ track(RunService.Heartbeat:Connect(function()
         end
     end
 
-    -- [ANTI-FLING] отключаем коллизии у ЧУЖИХ персонажей
     if Config.AntiFling then
         for _, player in ipairs(Players:GetPlayers()) do
             if player ~= LocalPlayer and player.Character then
@@ -1729,7 +1765,6 @@ end))
 
 -- ============================================================
 -- [INVIS DESYNC] Отдельный цикл — телепорт в фейк-точку на 1 кадр
--- Портировано из invis.txt (оригинал создателя)
 -- ============================================================
 track(RunService.Heartbeat:Connect(function()
     if Unloaded then return end
@@ -1740,7 +1775,6 @@ track(RunService.Heartbeat:Connect(function()
         if root then
             invisT.old = true
 
-            -- Полупрозрачность для себя, чтобы видеть куда идёшь
             for _, v in pairs(character:GetChildren()) do
                 if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then
                     v.LocalTransparencyModifier = 0.5
@@ -1753,7 +1787,6 @@ track(RunService.Heartbeat:Connect(function()
                 root.AssemblyLinearVelocity = Vector3.new(0, 0.01, 0)
             end
 
-            -- Телепорт в случайную фейк-точку (сервер видит нас там)
             local newCframe = invisT.loc * CFrame.new(
                 math.random(-1000, 1000),
                 math.random(10000, 11000),
@@ -1805,4 +1838,4 @@ TweenService:Create(
     {Scale = Config.Scale}
 ):Play()
 
-notify("TORNADO HUB v3.0 загружен")
+notify("TORNADO HUB v3.1 загружен")
