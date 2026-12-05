@@ -1,0 +1,335 @@
+-- ============================================================
+-- Tornado pvp.deagle + bloxsense AIM
+-- Single window (Tornado) • Single aim (bloxsense) • No extra UI
+-- ============================================================
+
+-- 1. Загружаем Tornado (его окно + функционал)
+pcall(function()
+    loadstring(game:HttpGet("https://raw.githubusercontent.com/dfgdudy1-cyber/Hsjsjsj/refs/heads/main/Tornado%20pvp.deagle"))()
+end)
+
+task.wait(2)
+
+-- 2. Глушим Tornado-aim (если использует getgenv/_G)
+pcall(function()
+    if getgenv().SilentAimSettings then getgenv().SilentAimSettings.Enabled = false end
+    if _G.SilentAimSettings then _G.SilentAimSettings.Enabled = false end
+end)
+
+-- 3. bloxsense AIM (только aim)
+-- ============================================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+local Mouse = LocalPlayer:GetMouse()
+local Camera = workspace.CurrentCamera
+
+local S = {
+    Enabled = false,
+    TeamCheck = false,
+    VisibleCheck = false,
+    TargetPart = "HumanoidRootPart",
+    Method = "Raycast",
+    FOVRadius = 130,
+    FOVVisible = false,
+    ShowTarget = false,
+    Predict = false,
+    PredictAmount = 0.165,
+}
+
+getgenv().Whitelist = getgenv().Whitelist or {}
+
+local ValidParts = {"Head", "HumanoidRootPart"}
+
+-- Drawing
+local fov_circle = Drawing.new("Circle")
+fov_circle.Thickness = 1
+fov_circle.NumSides = 64
+fov_circle.Filled = false
+fov_circle.Visible = false
+fov_circle.Color = Color3.fromRGB(30, 58, 138)
+fov_circle.ZIndex = 999
+fov_circle.Transparency = 1
+
+local target_box = Drawing.new("Square")
+target_box.Visible = false
+target_box.ZIndex = 999
+target_box.Color = Color3.fromRGB(30, 58, 138)
+target_box.Thickness = 2
+target_box.Size = Vector2.new(24, 24)
+target_box.Filled = false
+
+local function getMousePos()
+    return UserInputService:GetMouseLocation()
+end
+
+local function isVisible(plr)
+    local pc = plr.Character
+    local lpc = LocalPlayer.Character
+    if not pc or not lpc then return false end
+    local target = pc:FindFirstChild(S.TargetPart) or pc:FindFirstChild("HumanoidRootPart")
+    if not target then return false end
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {lpc, pc, Camera}
+    params.IgnoreWater = true
+    return workspace:Raycast(Camera.CFrame.Position, target.Position - Camera.CFrame.Position, params) == nil
+end
+
+local function inWhitelist(plr)
+    for _, v in ipairs(getgenv().Whitelist) do
+        if v == plr.UserId or v == plr.Name then return true end
+    end
+    return false
+end
+
+local function getClosestPlayer()
+    local closest, closestDist
+    local mousePos = getMousePos()
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer
+            and not (S.TeamCheck and plr.Team == LocalPlayer.Team)
+            and not inWhitelist(plr) then
+            local char = plr.Character
+            if char then
+                local hum = char:FindFirstChildOfClass("Humanoid")
+                local hrp = char:FindFirstChild("HumanoidRootPart")
+                if hum and hrp and hum.Health > 0
+                    and (not S.VisibleCheck or isVisible(plr)) then
+                    local sp, onScreen = Camera:WorldToScreenPoint(hrp.Position)
+                    if onScreen then
+                        local dist = (mousePos - Vector2.new(sp.X, sp.Y)).Magnitude
+                        if dist <= S.FOVRadius and (not closestDist or dist < closestDist) then
+                            closest = char:FindFirstChild(S.TargetPart) or hrp
+                            closestDist = dist
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return closest
+end
+
+local function getDirection(origin, pos)
+    return (pos - origin).Unit * 1000
+end
+
+-- Drawing loop
+RunService.RenderStepped:Connect(function()
+    if S.FOVVisible and S.Enabled then
+        fov_circle.Visible = true
+        fov_circle.Radius = S.FOVRadius
+        fov_circle.Position = getMousePos()
+    else
+        fov_circle.Visible = false
+    end
+
+    if S.ShowTarget and S.Enabled then
+        local t = getClosestPlayer()
+        if t then
+            local sp, onScreen = Camera:WorldToViewportPoint(t.Position)
+            if onScreen then
+                target_box.Visible = true
+                target_box.Position = Vector2.new(sp.X - 12, sp.Y - 12)
+            else
+                target_box.Visible = false
+            end
+        else
+            target_box.Visible = false
+        end
+    else
+        target_box.Visible = false
+    end
+end)
+
+-- Raycast hook
+pcall(function()
+    local oldNamecall
+    oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+        if checkcaller() then return oldNamecall(self, ...) end
+        if getnamecallmethod() == "Raycast" and S.Enabled then
+            local args = {...}
+            if #args >= 3 and typeof(args[1]) == "Vector3" then
+                local target = getClosestPlayer()
+                if target then
+                    args[2] = getDirection(args[1], target.Position)
+                    return oldNamecall(self, unpack(args))
+                end
+            end
+        end
+        return oldNamecall(self, ...)
+    end))
+end)
+
+-- Mouse hook (для Mouse.Hit/Target метода)
+pcall(function()
+    local oldIndex
+    oldIndex = hookmetamethod(game, "__index", newcclosure(function(self, key)
+        if self == Mouse and not checkcaller() and S.Enabled and S.Method == "Mouse.Hit/Target" then
+            local target = getClosestPlayer()
+            if target then
+                if key == "Target" or key == "target" then
+                    return target
+                elseif key == "Hit" or key == "hit" then
+                    if S.Predict then
+                        return target.CFrame + (target.Velocity * S.PredictAmount)
+                    end
+                    return target.CFrame
+                elseif key == "UnitRay" then
+                    local pos = S.Predict and (target.Position + target.Velocity * S.PredictAmount) or target.Position
+                    return Ray.new(self.Origin, (pos - self.Origin).Unit)
+                end
+            end
+        end
+        return oldIndex(self, key)
+    end))
+end)
+
+-- Floating panel (не окно — маленькая панель)
+-- ============================================================
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "AimPanel"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 2147483646
+gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local panel = Instance.new("Frame")
+panel.Size = UDim2.fromOffset(180, 290)
+panel.Position = UDim2.new(0, 20, 0, 20)
+panel.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+panel.BackgroundTransparency = 0.1
+panel.BorderSizePixel = 0
+panel.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = panel
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(60, 60, 60)
+stroke.Thickness = 1
+stroke.Parent = panel
+
+local header = Instance.new("TextButton")
+header.Size = UDim2.new(1, 0, 0, 26)
+header.BackgroundTransparency = 1
+header.Text = "SILENT AIM"
+header.TextColor3 = Color3.fromRGB(255, 255, 255)
+header.TextSize = 12
+header.Font = Enum.Font.GothamBold
+header.Parent = panel
+
+local function makeBtn(y, text, onClick)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -20, 0, 26)
+    btn.Position = UDim2.new(0, 10, 0, y)
+    btn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.TextSize = 10
+    btn.Font = Enum.Font.GothamSemibold
+    btn.AutoButtonColor = false
+    btn.Parent = panel
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 6)
+    c.Parent = btn
+    btn.MouseButton1Click:Connect(onClick)
+    return btn
+end
+
+local aimBtn = makeBtn(30, "AIM: OFF", function()
+    S.Enabled = not S.Enabled
+    aimBtn.Text = S.Enabled and "AIM: ON" or "AIM: OFF"
+    aimBtn.BackgroundColor3 = S.Enabled and Color3.fromRGB(30, 120, 30) or Color3.fromRGB(35, 35, 35)
+end)
+
+local fovBtn = makeBtn(60, "FOV: 130", function()
+    local vals = {50, 100, 130, 200, 300, 500}
+    local ni = 1
+    for i, v in ipairs(vals) do
+        if v == S.FOVRadius then ni = (i % #vals) + 1 break end
+    end
+    S.FOVRadius = vals[ni]
+    fovBtn.Text = "FOV: " .. S.FOVRadius
+end)
+
+local partBtn = makeBtn(90, "PART: HRP", function()
+    if S.TargetPart == "HumanoidRootPart" then
+        S.TargetPart = "Head"
+        partBtn.Text = "PART: HEAD"
+    else
+        S.TargetPart = "HumanoidRootPart"
+        partBtn.Text = "PART: HRP"
+    end
+end)
+
+local visBtn = makeBtn(120, "VISIBLE: OFF", function()
+    S.VisibleCheck = not S.VisibleCheck
+    visBtn.Text = S.VisibleCheck and "VISIBLE: ON" or "VISIBLE: OFF"
+    visBtn.BackgroundColor3 = S.VisibleCheck and Color3.fromRGB(30, 120, 30) or Color3.fromRGB(35, 35, 35)
+end)
+
+local teamBtn = makeBtn(150, "TEAM: OFF", function()
+    S.TeamCheck = not S.TeamCheck
+    teamBtn.Text = S.TeamCheck and "TEAM: ON" or "TEAM: OFF"
+    teamBtn.BackgroundColor3 = S.TeamCheck and Color3.fromRGB(30, 120, 30) or Color3.fromRGB(35, 35, 35)
+end)
+
+local showFovBtn = makeBtn(180, "SHOW FOV: OFF", function()
+    S.FOVVisible = not S.FOVVisible
+    showFovBtn.Text = S.FOVVisible and "SHOW FOV: ON" or "SHOW FOV: OFF"
+    showFovBtn.BackgroundColor3 = S.FOVVisible and Color3.fromRGB(30, 120, 30) or Color3.fromRGB(35, 35, 35)
+end)
+
+local showTargetBtn = makeBtn(210, "SHOW TARGET: OFF", function()
+    S.ShowTarget = not S.ShowTarget
+    showTargetBtn.Text = S.ShowTarget and "SHOW TARGET: ON" or "SHOW TARGET: OFF"
+    showTargetBtn.BackgroundColor3 = S.ShowTarget and Color3.fromRGB(30, 120, 30) or Color3.fromRGB(35, 35, 35)
+end)
+
+local predictBtn = makeBtn(240, "PREDICT: OFF", function()
+    S.Predict = not S.Predict
+    predictBtn.Text = S.Predict and "PREDICT: ON" or "PREDICT: OFF"
+    predictBtn.BackgroundColor3 = S.Predict and Color3.fromRGB(30, 120, 30) or Color3.fromRGB(35, 35, 35)
+end)
+
+local methodBtn = makeBtn(270, "MODE: RAYCAST", function()
+    if S.Method == "Raycast" then
+        S.Method = "Mouse.Hit/Target"
+        methodBtn.Text = "MODE: MOUSE"
+    else
+        S.Method = "Raycast"
+        methodBtn.Text = "MODE: RAYCAST"
+    end
+end)
+
+-- Drag панели за header
+local dragStart, startPos, dragging = nil, nil, false
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = panel.Position
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch) then
+        local d = input.Position - dragStart
+        panel.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
+            startPos.Y.Scale, startPos.Y.Offset + d.Y)
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
