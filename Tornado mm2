@@ -1,5 +1,5 @@
 -- TORNADO HUB | MM2
--- STORM & FOG EDITION v2.7 (Black & White + ESP+ + Trade Value + Noclip)
+-- STORM & FOG EDITION v3.0 (ESP+ + Trade Value + Noclip + Invis Desync + Anti-Fling)
 -- Delta Mobile
 
 local Players = game:GetService("Players")
@@ -27,7 +27,6 @@ local Defaults = {
     LockMenu = false,
     ShowFPS = true,
     ShowPing = true,
-    NoFling = false,
     AntiAFK = false,
     Transparency = 0.05,
     Scale = 1,
@@ -38,11 +37,41 @@ local Defaults = {
     GunESP = true,
     TradeValue = true,
     AutoSave = false,
-    AutoShot = false,
+    Invisible = false,
     Noclip = false,
 }
 local Config = {}
 for k, v in pairs(Defaults) do Config[k] = v end
+
+-- [INVIS] combined state line (оригинал из FemboyHub)
+local invisT = { enabled = false, loc = CFrame.new(), old = false, fling = false, }
+local lastInvisCharacter = nil
+local invisHookActive = false
+
+-- [INVIS] Устанавливаем хук через hookmetamethod
+if type(hookmetamethod) == "function" and type(newcclosure) == "function" and type(checkcaller) == "function" then
+    local ok = pcall(function()
+        local originalHook
+        originalHook = hookmetamethod(game, "__index", newcclosure(function(self, key)
+            if not checkcaller() and key == "CFrame" then
+                local char = LocalPlayer and LocalPlayer.Character
+                local rootPart = char and char:FindFirstChild("HumanoidRootPart")
+                if rootPart and self == rootPart then
+                    if type(invisT) == "table" and invisT.enabled and invisT.loc then
+                        return invisT.loc
+                    end
+                end
+            end
+            return originalHook(self, key)
+        end))
+        invisHookActive = true
+    end)
+    if not ok then
+        warn("[TORNADO HUB] hookmetamethod установить не удалось")
+    end
+else
+    warn("[TORNADO HUB] Executor не поддерживает hookmetamethod — Invis не работает")
+end
 
 local Connections = {}
 local Highlights = {}
@@ -343,7 +372,7 @@ Subtitle.Name = "Subtitle"
 Subtitle.Size = UDim2.new(0, 220, 0, 14)
 Subtitle.Position = UDim2.new(0, 18, 0, 33)
 Subtitle.BackgroundTransparency = 1
-Subtitle.Text = "STORM & FOG  •  MM2  •  v2.7"
+Subtitle.Text = "STORM & FOG  •  MM2  •  v3.0"
 Subtitle.TextColor3 = Color3.fromRGB(190, 190, 190)
 Subtitle.TextSize = 10
 Subtitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -973,210 +1002,6 @@ end
 track(Players.PlayerRemoving:Connect(function(player)
     clearPlayerESP(player)
 end))
-section(AimPage, "AUTO SHOT")
-addToggle(AimPage, "Auto Shot Murderer", "Авто-выстрел по Murderer (только Sheriff)", "AutoShot", function(on)
-    notify(on and "Auto Shot включён" or "Auto Shot выключен")
-end)
-
-section(AimPage, "STATUS")
-
-local function statusRow(parent, title)
-    local row = Instance.new("Frame")
-    makeCardBase(row, 40)
-    row.Parent = parent
-
-    local dot = Instance.new("Frame")
-    dot.Size = UDim2.fromOffset(8, 8)
-    dot.Position = UDim2.new(0, 14, 0.5, -4)
-    dot.BackgroundColor3 = Theme.Neutral
-    dot.BorderSizePixel = 0
-    dot.ZIndex = 7
-    dot.Parent = row
-    addCorner(dot, 4)
-
-    local name = Instance.new("TextLabel")
-    name.Size = UDim2.new(0.4, 0, 1, 0)
-    name.Position = UDim2.new(0, 30, 0, 0)
-    name.BackgroundTransparency = 1
-    name.Text = title
-    name.TextColor3 = Theme.Text
-    name.TextSize = 12
-    name.TextXAlignment = Enum.TextXAlignment.Left
-    name.Font = Enum.Font.GothamSemibold
-    name.ZIndex = 7
-    name.Parent = row
-
-    local value = Instance.new("TextLabel")
-    value.Size = UDim2.new(0.6, -42, 1, 0)
-    value.Position = UDim2.new(0.4, 22, 0, 0)
-    value.BackgroundTransparency = 1
-    value.Text = "--"
-    value.TextColor3 = Theme.Neutral
-    value.TextSize = 11
-    value.TextXAlignment = Enum.TextXAlignment.Right
-    value.TextTruncate = Enum.TextTruncate.AtEnd
-    value.Font = Enum.Font.GothamBold
-    value.ZIndex = 7
-    value.Parent = row
-
-    StatusDots[value] = dot
-    return value
-end
-
-local RoleStatus = statusRow(AimPage, "Role")
-local GunStatus = statusRow(AimPage, "Revolver")
-local MurdererStatus = statusRow(AimPage, "Murderer")
-
-local StatusGood = Theme.Good
-local StatusBad = Theme.Bad
-local StatusNeutral = Theme.Neutral
-local StatusWarn = Theme.Warn
-
-local function setStatus(label, text, color)
-    if label.Text ~= text then label.Text = text end
-    if label.TextColor3 ~= color then label.TextColor3 = color end
-    local dot = StatusDots[label]
-    if dot and dot.BackgroundColor3 ~= color then dot.BackgroundColor3 = color end
-end
-
-local function getLocalRole()
-    local role = getRole(LocalPlayer)
-    if (role == "Unknown" or role == "Innocent") and hasTool(LocalPlayer, "Gun") then
-        return "Sheriff"
-    end
-    if role == "Unknown" and hasTool(LocalPlayer, "Knife") then
-        return "Murderer"
-    end
-    return role
-end
-
-local function findMurderer(originPosition)
-    local best, bestDistance
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer and getRole(player) == "Murderer" and isAlive(player) then
-            local character = player.Character
-            local root = character and character:FindFirstChild("HumanoidRootPart")
-            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-            if root and humanoid then
-                local distance = (root.Position - originPosition).Magnitude
-                if not bestDistance or distance < bestDistance then
-                    best, bestDistance = player, distance
-                end
-            end
-        end
-    end
-    return best
-end
-
-local aimRayParams = RaycastParams.new()
-aimRayParams.FilterType = Enum.RaycastFilterType.Exclude
-
-local function isPlayerVisible(rootPart, targetPlayer)
-    local targetCharacter = targetPlayer.Character
-    local targetRoot = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
-    if not targetRoot or not LocalPlayer.Character then return false end
-    aimRayParams.FilterDescendantsInstances = {LocalPlayer.Character}
-    local direction = targetRoot.Position - rootPart.Position
-    local hit = workspace:Raycast(rootPart.Position, direction, aimRayParams)
-    return hit == nil or hit.Instance:IsDescendantOf(targetCharacter)
-end
-
-local lastAimTick = 0
-local lastShot = 0
-local lastEquip = 0
-
-local function shootMurderer(character, rootPart, gunTool, murderer)
-    local murdererCharacter = murderer.Character
-    local murdererRoot = murdererCharacter and murdererCharacter:FindFirstChild("HumanoidRootPart")
-    local murdererHumanoid = murdererCharacter and murdererCharacter:FindFirstChildOfClass("Humanoid")
-    if not murdererRoot or not murdererHumanoid then return end
-    local handle = gunTool:FindFirstChild("Handle")
-    local reload = handle and handle:FindFirstChild("Reload")
-    if not reload or not reload:IsA("Sound") or reload.Playing then return end
-    local shootEvent = gunTool:FindFirstChild("Shoot")
-    if not shootEvent or not shootEvent:IsA("RemoteEvent") then return end
-    local velocity = murdererRoot.AssemblyLinearVelocity
-    local moveDirection = murdererHumanoid.MoveDirection
-    local predictedPosition = murdererRoot.Position
-        + (velocity * Vector3.new(0, 0.5, 0)) * (2.8 / 15)
-        + moveDirection * 2.8
-    local originCFrame
-    local gunShoulder = rootPart:FindFirstChild("GunShoulderAttachment")
-    if gunShoulder and gunShoulder:IsA("Attachment") then
-        originCFrame = gunShoulder.WorldCFrame
-    else
-        originCFrame = rootPart.CFrame
-    end
-    pcall(function()
-        shootEvent:FireServer(originCFrame, CFrame.new(predictedPosition))
-    end)
-end
-
-local function aimStep()
-    local now = os.clock()
-    local tabVisible = (not Collapsed) and CurrentTab == "AIM"
-    if not Config.AutoShot and not tabVisible then return end
-    local character = LocalPlayer.Character
-    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-    local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-    local alive = humanoid ~= nil and rootPart ~= nil and humanoid.Health > 0 and isAlive(LocalPlayer)
-    local role = getLocalRole()
-    local isSheriff = role == "Sheriff"
-    local gunTool = character and character:FindFirstChild("Gun")
-    if gunTool and not gunTool:IsA("Tool") then gunTool = nil end
-    local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
-    local backpackGun = backpack and backpack:FindFirstChild("Gun")
-    if backpackGun and not backpackGun:IsA("Tool") then backpackGun = nil end
-    local murderer, visible
-    if alive and isSheriff then
-        murderer = findMurderer(rootPart.Position)
-        visible = murderer ~= nil and isPlayerVisible(rootPart, murderer)
-    end
-    if tabVisible then
-        setStatus(RoleStatus, alive and role or (role .. " (dead)"),
-            (alive and isSheriff) and StatusGood or StatusNeutral)
-        if gunTool then
-            setStatus(GunStatus, "Equipped", StatusGood)
-        elseif backpackGun then
-            setStatus(GunStatus, "In backpack", StatusWarn)
-        else
-            setStatus(GunStatus, "None", StatusBad)
-        end
-        if not isSheriff then
-            setStatus(MurdererStatus, "Sheriff only", StatusNeutral)
-        elseif not murderer then
-            setStatus(MurdererStatus, "Not found", StatusBad)
-        elseif visible then
-            setStatus(MurdererStatus, murderer.Name .. " • visible", StatusGood)
-        else
-            setStatus(MurdererStatus, murderer.Name .. " • hidden", StatusWarn)
-        end
-    end
-    if not Config.AutoShot then return end
-    if not alive or not isSheriff or not murderer or not visible then return end
-    if not gunTool then
-        if backpackGun and humanoid and now - lastEquip > 0.5 then
-            lastEquip = now
-            pcall(function() humanoid:EquipTool(backpackGun) end)
-        end
-        return
-    end
-    if now - lastShot < 0.35 then return end
-    lastShot = now
-    shootMurderer(character, rootPart, gunTool, murderer)
-end
-
-track(RunService.Heartbeat:Connect(function()
-    if Unloaded then return end
-    local now = os.clock()
-    if now - lastAimTick < 0.1 then return end
-    lastAimTick = now
-    local ok, err = pcall(aimStep)
-    if not ok then
-        warn("[TORNADO HUB] AutoShot error: " .. tostring(err))
-    end
-end))
-
 local TRADE_GUIS = {"TradeGUI_Phone", "TradeGUI"}
 local ValueIndex = {}
 local ValueCount = 0
@@ -1542,15 +1367,49 @@ addAction(SettingsPage, "Recenter Menu", "RESET", function()
 end)
 
 section(SettingsPage, "PLAYER")
-addToggle(SettingsPage, "No Fling", "Локальная защита от резких толчков", "NoFling")
+
+-- [ANTI-FLING] Отключает коллизии у чужих игроков (только на нашем клиенте)
+addToggle(SettingsPage, "Anti-Fling", "Защита от флинга (коллизии чужих тел)", "AntiFling", function(on)
+    notify(on and "Anti-Fling ВКЛ" or "Anti-Fling ВЫКЛ")
+    if not on then
+        -- Возвращаем коллизии на всех чужих персонажах
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character then
+                for _, part in ipairs(player.Character:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        part.CanCollide = true
+                    end
+                end
+            end
+        end
+    end
+end)
+
 addToggle(SettingsPage, "Anti AFK", "Попытка предотвратить AFK-кик", "AntiAFK", function(on)
     if on then
         notify("Anti AFK включён (если поддерживается executor)")
     end
 end)
 
+-- [INVIS] Desync invisibility: телепорт в фейковую точку на 1 кадр
+addToggle(SettingsPage, "Invisibility", "Desync невидимость (телепорт в фейк-точку)", "Invisible", function(on)
+    invisT.enabled = on
+    if not on and invisT.old then
+        local character = LocalPlayer.Character
+        if character then
+            for _, v in pairs(character:GetChildren()) do
+                if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then
+                    v.LocalTransparencyModifier = 0
+                end
+            end
+        end
+        invisT.old = false
+    end
+    notify(on and "Невидимость ВКЛ (desync)" or "Невидимость ВЫКЛ")
+end)
+
 -- [NOCLIP] проход сквозь стены
-addToggle(SettingsPage, "Noclip", "Проход сквозь стены (с риском кика)", "Noclip", function(on)
+addToggle(SettingsPage, "Noclip", "Проход сквозь стены", "Noclip", function(on)
     local character = LocalPlayer.Character
     if not on and character then
         for _, obj in ipairs(character:GetDescendants()) do
@@ -1662,14 +1521,38 @@ end, true)
 
 addAction(SettingsPage, "Unload Script", "UNLOAD", function()
     Unloaded = true
-    Config.AutoShot = false
     Config.Noclip = false
+    Config.AntiFling = false
+    Config.Invisible = false
 
+    -- restore transparency
+    if invisT.old then
+        local character = LocalPlayer.Character
+        if character then
+            for _, v in pairs(character:GetChildren()) do
+                if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then
+                    v.LocalTransparencyModifier = 0
+                end
+            end
+        end
+        invisT.old = false
+    end
+
+    -- restore collisions
     local character = LocalPlayer.Character
     if character then
         for _, obj in ipairs(character:GetDescendants()) do
             if obj:IsA("BasePart") then
                 obj.CanCollide = true
+            end
+        end
+    end
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            for _, part in ipairs(player.Character:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = true
+                end
             end
         end
     end
@@ -1745,8 +1628,7 @@ track(UserInputService.InputEnded:Connect(function(input)
 end))
 
 -- === СВЁРНУТОЕ МЕНЮ ===
--- Полностью чёрный фон, белый текст, скругления по краям, чуть прозрачный.
--- Убираются: торнадо-эмодзи, подпись, нижняя линия, туман и градиент.
+-- Чёрный фон, белый текст, скруглённые края, чуть прозрачный, без эмодзи и подписи.
 CollapseButton.MouseButton1Click:Connect(function()
     Collapsed = not Collapsed
     CollapseButton.Text = Collapsed and "+" or "—"
@@ -1758,14 +1640,12 @@ CollapseButton.MouseButton1Click:Connect(function()
     Subtitle.Visible = not Collapsed
 
     if Collapsed then
-        -- ЧИСТО ЧЁРНЫЙ фон, слегка прозрачный (0.12)
         HeaderBg.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
         headerGradient.Enabled = false
         Background.Visible = false
         HeaderLine.Visible = false
         Main.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
         Main.BackgroundTransparency = 0.12
-        -- Скрываем белые полосы-обводки на время свёрнутого вида
         mainStroke.Enabled = false
     else
         HeaderBg.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
@@ -1808,11 +1688,12 @@ track(RunService.RenderStepped:Connect(function(dt)
     end
 end))
 
--- ESP + trade panel + anti-fling + [NOCLIP]
+-- ESP refresh + Trade panel + Noclip + Anti-Fling
 local lastRefresh = 0
 track(RunService.Heartbeat:Connect(function()
     if Unloaded then return end
 
+    -- Обновление ESP / Trade (раз в ~0.3 сек)
     if os.clock() - lastRefresh > 0.3 then
         lastRefresh = os.clock()
         pcall(refreshAll)
@@ -1820,24 +1701,7 @@ track(RunService.Heartbeat:Connect(function()
         pcall(updateTradePanel)
     end
 
-    if Config.NoFling then
-        local character = LocalPlayer.Character
-        local root = character and character:FindFirstChild("HumanoidRootPart")
-        if root then
-            pcall(function()
-                local velocity = root.AssemblyLinearVelocity
-                if velocity.Magnitude > 95 then
-                    root.AssemblyLinearVelocity = velocity.Unit * 80
-                end
-                local angular = root.AssemblyAngularVelocity
-                if angular.Magnitude > 45 then
-                    root.AssemblyAngularVelocity = angular.Unit * 35
-                end
-            end)
-        end
-    end
-
-    -- [NOCLIP] проход сквозь стены
+    -- [NOCLIP] отключаем коллизии у СВОЕГО персонажа
     if Config.Noclip then
         local character = LocalPlayer.Character
         if character then
@@ -1847,6 +1711,68 @@ track(RunService.Heartbeat:Connect(function()
                 end
             end
         end
+    end
+
+    -- [ANTI-FLING] отключаем коллизии у ЧУЖИХ персонажей
+    if Config.AntiFling then
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character then
+                for _, part in ipairs(player.Character:GetDescendants()) do
+                    if part:IsA("BasePart") and part.CanCollide then
+                        part.CanCollide = false
+                    end
+                end
+            end
+        end
+    end
+end))
+
+-- ============================================================
+-- [INVIS DESYNC] Отдельный цикл — телепорт в фейк-точку на 1 кадр
+-- Портировано из invis.txt (оригинал создателя)
+-- ============================================================
+track(RunService.Heartbeat:Connect(function()
+    if Unloaded then return end
+
+    if invisT.enabled and LocalPlayer.Character then
+        local character = LocalPlayer.Character
+        local root = character:FindFirstChild("HumanoidRootPart")
+        if root then
+            invisT.old = true
+
+            -- Полупрозрачность для себя, чтобы видеть куда идёшь
+            for _, v in pairs(character:GetChildren()) do
+                if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then
+                    v.LocalTransparencyModifier = 0.5
+                    v.Reflectance = 0
+                end
+            end
+
+            invisT.loc = root.CFrame
+            if root.AssemblyLinearVelocity.Magnitude < 0.01 then
+                root.AssemblyLinearVelocity = Vector3.new(0, 0.01, 0)
+            end
+
+            -- Телепорт в случайную фейк-точку (сервер видит нас там)
+            local newCframe = invisT.loc * CFrame.new(
+                math.random(-1000, 1000),
+                math.random(10000, 11000),
+                math.random(-1000, 1000)
+            )
+            root.CFrame = newCframe
+            RunService.RenderStepped:Wait()
+            root.CFrame = invisT.loc
+        end
+    elseif not invisT.enabled and invisT.old then
+        local character = LocalPlayer.Character
+        if character then
+            for _, v in pairs(character:GetChildren()) do
+                if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then
+                    v.LocalTransparencyModifier = 0
+                end
+            end
+        end
+        invisT.old = false
     end
 end))
 
@@ -1879,4 +1805,4 @@ TweenService:Create(
     {Scale = Config.Scale}
 ):Play()
 
-notify("TORNADO HUB загружен")
+notify("TORNADO HUB v3.0 загружен")
