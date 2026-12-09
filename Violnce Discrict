@@ -1,4 +1,16 @@
 -- ==========================================
+-- VIOLENCE DISTRICT ESP HUB
+-- ==========================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- ==========================================
 -- НАСТРОЙКИ
 -- ==========================================
 local MenuSettings = {
@@ -12,22 +24,20 @@ local MenuSettings = {
     Font = Enum.Font.GothicBold
 }
 
--- ==========================================
--- СОЗДАНИЕ GUI
--- ==========================================
-local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
+-- Состояние
+local isESPOn = false
+local espMode = "Killer" -- Killer или Survive
 
-local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
+-- ==========================================
+-- GUI СОЗДАНИЕ
+-- ==========================================
 
 -- Основной экран
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "ViolenceMenu"
 screenGui.ResetOnSpawn = false
 screenGui.ZIndexBehavior = ZIndexBehavior.Sibling
-screenGui.Parent = playerGui
+screenGui.Parent = PlayerGui
 
 -- Главное окно
 local mainFrame = Instance.new("Frame")
@@ -50,7 +60,6 @@ titleBar.Parent = mainFrame
 local titleLabel = Instance.new("TextLabel")
 titleLabel.Name = "TitleLabel"
 titleLabel.Size = UDim2.new(1, -40, 1, 0)
-titleLabel.Position = UDim2.new(0, 5, 0, 0)
 titleLabel.BackgroundTransparency = 1
 titleLabel.Text = MenuSettings.Title
 titleLabel.TextColor3 = MenuSettings.TextColor
@@ -90,20 +99,20 @@ local function createButton(name, yPos, callback)
     btn.Font = MenuSettings.Font
     btn.TextSize = 14
     btn.Parent = contentFrame
-    
+
     btn.MouseEnter:Connect(function()
         TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = MenuSettings.ButtonHoverColor}):Play()
     end)
-    
+
     btn.MouseLeave:Connect(function()
         TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = MenuSettings.ButtonColor}):Play()
     end)
-    
+
     btn.MouseButton1Click:Connect(callback)
     return btn
 end
 
--- Кнопки
+-- Кнопки меню
 local espBtn = createButton("ESP", 10, function()
     toggleESP()
 end)
@@ -117,157 +126,75 @@ end)
 -- ==========================================
 -- ЛОГИКА ESP
 -- ==========================================
-local isESPOn = false
-local currentMode = "None" -- None, Killer, Survive
-local espBoxes = {} -- Хранилище для коробок
 
--- Функция включения/выключения ESP
+local highlights = {}
+
 function toggleESP()
     isESPOn = not isESPOn
     if isESPOn then
-        print("ESP ON")
-        updateESP()
+        print("ESP Включен")
     else
-        print("ESP OFF")
-        clearESP()
+        print("ESP Выключен")
+        clearHighlights()
     end
 end
 
--- Функция выбора режима
 function setMode(mode)
-    currentMode = mode
-    print("Mode: " .. mode)
+    espMode = mode
+    print("Режим: " .. mode)
     if isESPOn then
-        updateESP()
+        clearHighlights()
+        updateHighlights()
     end
 end
 
--- Обновление ESP для всех игроков
-function updateESP()
-    -- Очищаем старые коробки, если меняем режим
-    if currentMode == "None" then
-        clearESP()
-        return
+function clearHighlights()
+    for _, highlight in pairs(highlights) do
+        highlight:Destroy()
     end
+    highlights = {}
+end
+
+function updateHighlights()
+    clearHighlights()
     
-    for _, plr in pairs(game.Players:GetPlayers()) do
-        if plr ~= player and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
-            local char = plr.Character
-            local root = char.HumanoidRootPart
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Humanoid") then
+            local character = player.Character
+            local humanoid = character:FindFirstChild("Humanoid")
             
-            -- Проверяем, есть ли уже коробка для этого игрока
-            local box = espBoxes[plr]
-            
-            if not box then
-                -- Создаем новую коробку
-                box = Instance.new("WeldConstraint")
-                box.Name = "ESPBox"
-                box.Part0 = root
-                box.Part1 = nil
+            if humanoid then
+                local highlight = Instance.new("Highlight")
+                highlight.Name = "ESP_Highlight_" .. player.Name
+                highlight.FillTransparency = 0.5
+                highlight.OutlineTransparency = 0
+                highlight.Adornee = character
                 
-                local gui = Instance.new("BillboardGui")
-                gui.Name = "ESPGui"
-                gui.Adornee = root
-                gui.Size = UDim2.new(0, 100, 0, 20)
-                gui.AlwaysOnTop = true
-                gui.Parent = root
+                if espMode == "Killer" then
+                    -- Для Killers: Красный цвет
+                    highlight.FillColor = Color3.fromRGB(255, 0, 0)
+                    highlight.OutlineColor = Color3.fromRGB(255, 0, 0)
+                else
+                    -- Для Survivors: Синий цвет
+                    highlight.FillColor = Color3.fromRGB(0, 120, 255)
+                    highlight.OutlineColor = Color3.fromRGB(0, 120, 255)
+                end
                 
-                local frame = Instance.new("Frame")
-                frame.Name = "ESPFrame"
-                frame.Size = UDim2.new(1, 0, 1, 0)
-                frame.BackgroundTransparency = 0.5
-                frame.BorderSizePixel = 2
-                frame.BorderColor3 = Color3.fromRGB(255, 255, 255)
-                frame.Parent = gui
-                
-                espBoxes[plr] = {box = box, gui = gui, frame = frame}
-            end
-            
-            -- Устанавливаем цвет в зависимости от режима
-            if currentMode == "Killer" then
-                espBoxes[plr].frame.BackgroundColor3 = Color3.fromRGB(255, 0, 0) -- Красный
-                espBoxes[plr].frame.BorderColor3 = Color3.fromRGB(255, 100, 100)
-            elseif currentMode == "Survive" then
-                espBoxes[plr].frame.BackgroundColor3 = Color3.fromRGB(0, 255, 0) -- Зеленый
-                espBoxes[plr].frame.BorderColor3 = Color3.fromRGB(100, 255, 100)
+                highlight.Parent = character
+                table.insert(highlights, highlight)
             end
         end
     end
 end
 
--- Очистка ESP
-function clearESP()
-    for plr, data in pairs(espBoxes) do
-        if data.gui and data.gui.Parent then
-            data.gui:Destroy()
-        end
-        if data.box and data.box.Parent then
-            data.box:Destroy()
-        end
+-- Обновление каждые 0.5 секунды
+RunService.Heartbeat:Connect(function()
+    if isESPOn then
+        updateHighlights()
     end
-    espBoxes = {}
-end
+end)
 
--- ==========================================
--- ЛОГИКА СВЕРТЫВАНИЯ
--- ==========================================
-local isMinimized = false
-
+-- Обработка кнопки сворачивания
 minimizeButton.MouseButton1Click:Connect(function()
-    isMinimized = not isMinimized
-    if isMinimized then
-        mainFrame.Size = UDim2.new(0, 30, 0, 30)
-        mainFrame.Position = UDim2.new(0.5, -15, 0.5, -15)
-        titleLabel.Text = "+"
-        minimizeButton.Text = "X"
-    else
-        mainFrame.Size = UDim2.new(0, MenuSettings.Width, 0, MenuSettings.Height)
-        mainFrame.Position = UDim2.new(0.5, -MenuSettings.Width/2, 0.5, -MenuSettings.Height/2)
-        titleLabel.Text = MenuSettings.Title
-        minimizeButton.Text = "-"
-    end
+    mainFrame.Visible = not mainFrame.Visible
 end)
-
--- Перетаскивание окна
-local dragging = false
-local dragInput = nil
-local dragStart = nil
-local startPos = nil
-
-local function update(input)
-    local delta = input.Position - dragStart
-    mainFrame.Position = UDim2.new(
-        mainFrame.Position.X.Scale,
-        mainFrame.Position.X.Offset + delta.X,
-        mainFrame.Position.Y.Scale,
-        mainFrame.Position.Y.Offset + delta.Y
-    )
-end
-
-titleBar.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 then
-        dragging = true
-        dragStart = input.Position
-        startPos = mainFrame.Position
-        
-        input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                dragging = false
-            end
-        end)
-    end
-end)
-
-titleBar.InputChanged:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseMovement then
-        dragInput = input
-    end
-end)
-
-UserInputService.InputChanged:Connect(function(input)
-    if input == dragInput and dragging then
-        update(input)
-    end
-end)
-
-print("Меню загружено! ESP работает.")
