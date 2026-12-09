@@ -1,15 +1,6 @@
 -- ==========================================
--- VIOLENCE DISTRICT ESP HUB (ИСПРАВЛЕННАЯ ВЕРСИЯ)
+-- НАСТРОЙКИ
 -- ==========================================
-
-local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
-
-local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
-
--- Настройки меню
 local MenuSettings = {
     Title = "Violence District",
     Width = 250,
@@ -24,6 +15,12 @@ local MenuSettings = {
 -- ==========================================
 -- СОЗДАНИЕ GUI
 -- ==========================================
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
 
 -- Основной экран
 local screenGui = Instance.new("ScreenGui")
@@ -118,12 +115,12 @@ local surviveBtn = createButton("ESP Survive", 90, function()
 end)
 
 -- ==========================================
--- ЛОГИКА ESP
+-- ЛОГИКА ESP (ИСПРАВЛЕНО)
 -- ==========================================
 
--- ИСПРАВЛЕНО: было "f", стало "false"
+-- ИСПРАВЛЕНИЕ: было 'f', стало 'false'
 local isESPOn = false 
-local espMode = "Killer" -- По умолчанию включен режим Killer
+local espMode = "Killer" -- По умолчанию режим Killer
 
 local highlights = {}
 
