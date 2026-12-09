@@ -1,194 +1,54 @@
--- ==========================================
--- НАСТРОЙКИ
--- ==========================================
-local MenuSettings = {
-    Title = "Violence District",
-    Width = 250,
-    Height = 180,
-    Color = Color3.fromRGB(25, 25, 25),
-    ButtonColor = Color3.fromRGB(45, 45, 45),
-    ButtonHoverColor = Color3.fromRGB(65, 65, 65),
-    TextColor = Color3.fromRGB(255, 255, 255),
-    Font = Enum.Font.GothicBold
-}
-
--- ==========================================
--- СОЗДАНИЕ GUI
--- ==========================================
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
+local localPlayer = Players.LocalPlayer
 
-local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
-
--- Основной экран
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "ViolenceMenu"
-screenGui.ResetOnSpawn = false
-screenGui.ZIndexBehavior = ZIndexBehavior.Sibling
-screenGui.Parent = playerGui
-
--- Главное окно
-local mainFrame = Instance.new("Frame")
-mainFrame.Name = "MainFrame"
-mainFrame.Size = UDim2.new(0, MenuSettings.Width, 0, MenuSettings.Height)
-mainFrame.Position = UDim2.new(0.5, -MenuSettings.Width/2, 0.5, -MenuSettings.Height/2)
-mainFrame.BackgroundColor3 = MenuSettings.Color
-mainFrame.BorderSizePixel = 0
-mainFrame.Visible = true
-mainFrame.Parent = screenGui
-
--- Заголовок
-local titleBar = Instance.new("Frame")
-titleBar.Name = "TitleBar"
-titleBar.Size = UDim2.new(1, 0, 0, 30)
-titleBar.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-titleBar.BorderSizePixel = 0
-titleBar.Parent = mainFrame
-
-local titleLabel = Instance.new("TextLabel")
-titleLabel.Name = "TitleLabel"
-titleLabel.Size = UDim2.new(1, -40, 1, 0)
-titleLabel.Position = UDim2.new(0, 5, 0, 0)
-titleLabel.BackgroundTransparency = 1
-titleLabel.Text = MenuSettings.Title
-titleLabel.TextColor3 = MenuSettings.TextColor
-titleLabel.Font = MenuSettings.Font
-titleLabel.TextSize = 14
-titleLabel.Parent = titleBar
-
--- Кнопка сворачивания
-local minimizeButton = Instance.new("TextButton")
-minimizeButton.Name = "MinimizeButton"
-minimizeButton.Size = UDim2.new(0, 30, 1, 0)
-minimizeButton.Position = UDim2.new(1, -30, 0, 0)
-minimizeButton.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-minimizeButton.Text = "-"
-minimizeButton.TextColor3 = MenuSettings.TextColor
-minimizeButton.Font = MenuSettings.Font
-minimizeButton.TextSize = 16
-minimizeButton.Parent = titleBar
-
--- Контейнер для контента
-local contentFrame = Instance.new("Frame")
-contentFrame.Name = "ContentFrame"
-contentFrame.Size = UDim2.new(1, 0, 1, -30)
-contentFrame.Position = UDim2.new(0, 0, 1, -30)
-contentFrame.BackgroundTransparency = 1
-contentFrame.Parent = mainFrame
-
--- Функция создания кнопки
-local function createButton(name, yPos, callback)
-    local btn = Instance.new("TextButton")
-    btn.Name = name
-    btn.Size = UDim2.new(1, -10, 0, 30)
-    btn.Position = UDim2.new(0, 5, 0, yPos)
-    btn.BackgroundColor3 = MenuSettings.ButtonColor
-    btn.Text = name
-    btn.TextColor3 = MenuSettings.TextColor
-    btn.Font = MenuSettings.Font
-    btn.TextSize = 14
-    btn.Parent = contentFrame
-
-    btn.MouseEnter:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = MenuSettings.ButtonHoverColor}):Play()
-    end)
-
-    btn.MouseLeave:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = MenuSettings.ButtonColor}):Play()
-    end)
-
-    btn.MouseButton1Click:Connect(callback)
-    return btn
+local function isEnemy(player)
+	return player.Team ~= nil
+		and localPlayer.Team ~= nil
+		and player.Team ~= localPlayer.Team
 end
 
--- Кнопки
-local espBtn = createButton("ESP", 10, function()
-    toggleESP()
-end)
-local killerBtn = createButton("ESP Killer", 50, function()
-    setMode("Killer")
-end)
-local surviveBtn = createButton("ESP Survive", 90, function()
-    setMode("Survive")
-end)
+local function refresh(player)
+	if player == localPlayer then return end
+	local character = player.Character
+	if not character then return end
 
--- ==========================================
--- ЛОГИКА ESP (ИСПРАВЛЕНО)
--- ==========================================
+	local existing = character:FindFirstChild("ESPHighlight")
 
--- ИСПРАВЛЕНИЕ: было 'f', стало 'false'
-local isESPOn = false 
-local espMode = "Killer" -- По умолчанию режим Killer
-
-local highlights = {}
-
-function toggleESP()
-    isESPOn = not isESPOn
-    if isESPOn then
-        print("ESP Включен")
-        updateHighlights()
-    else
-        print("ESP Выключен")
-        clearHighlights()
-    end
+	if isEnemy(player) then
+		if not existing then
+			existing = Instance.new("Highlight")
+			existing.Name = "ESPHighlight"
+			existing.FillTransparency = 0.5
+			existing.OutlineColor = Color3.new(1, 1, 1)
+			existing.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			existing.Parent = character
+		end
+		existing.FillColor = player.TeamColor.Color
+	elseif existing then
+		existing:Destroy()
+	end
 end
 
-function setMode(mode)
-    espMode = mode
-    print("Режим изменен на: " .. mode)
-    if isESPOn then
-        clearHighlights()
-        updateHighlights()
-    end
+local function refreshAll()
+	for _, player in ipairs(Players:GetPlayers()) do
+		refresh(player)
+	end
 end
 
-function clearHighlights()
-    for _, highlight in pairs(highlights) do
-        highlight:Destroy()
-    end
-    highlights = {}
+local function onPlayerAdded(player)
+	if player == localPlayer then return end
+	player.CharacterAdded:Connect(function()
+		task.wait()
+		refresh(player)
+	end)
+	player:GetPropertyChangedSignal("Team"):Connect(function()
+		refresh(player)
+	end)
+	refresh(player)
 end
 
-function updateHighlights()
-    clearHighlights()
-    
-    for _, plr in pairs(Players:GetPlayers()) do
-        if plr ~= player and plr.Character and plr.Character:FindFirstChild("Humanoid") then
-            local char = plr.Character
-            local hum = char:FindFirstChild("Humanoid")
-            
-            if hum then
-                local highlight = Instance.new("Highlight")
-                highlight.Name = "ESP_" .. plr.Name
-                highlight.FillTransparency = 0.5
-                highlight.OutlineTransparency = 0
-                highlight.Adornee = char
-                
-                if espMode == "Killer" then
-                    highlight.FillColor = Color3.fromRGB(255, 0, 0) -- Красный
-                    highlight.OutlineColor = Color3.fromRGB(255, 0, 0)
-                else
-                    highlight.FillColor = Color3.fromRGB(0, 120, 255) -- Синий
-                    highlight.OutlineColor = Color3.fromRGB(0, 120, 255)
-                end
-                
-                highlight.Parent = char
-                table.insert(highlights, highlight)
-            end
-        end
-    end
+for _, player in ipairs(Players:GetPlayers()) do
+	onPlayerAdded(player)
 end
-
--- Обновление ESP каждый кадр
-game:GetService("RunService").Heartbeat:Connect(function()
-    if isESPOn then
-        updateHighlights()
-    end
-end)
-
--- Обработка кнопки сворачивания
-minimizeButton.MouseButton1Click:Connect(function()
-    mainFrame.Visible = not mainFrame.Visible
-end)
+Players.PlayerAdded:Connect(onPlayerAdded)
+localPlayer:GetPropertyChangedSignal("Team"):Connect(refreshAll)
