@@ -5,34 +5,26 @@ local UserInputService = game:GetService("UserInputService")
 
 local localPlayer = Players.LocalPlayer
 
--- НАСТРОЙКИ РОЛЕЙ (под вашу игру) -------------------------
-local KILLER_NAME = "Killer"        -- имя команды или значение атрибута Role
-local SURVIVOR_NAME = "Survivors"
-
-local KILLER_COLOR = Color3.fromRGB(110, 0, 220)
-local SURVIVOR_COLOR = Color3.fromRGB(240, 240, 255)
-
 local BLACK = Color3.fromRGB(12, 12, 12)
 local GRAY = Color3.fromRGB(34, 34, 34)
 local LIGHT_GRAY = Color3.fromRGB(90, 90, 90)
 local WHITE = Color3.new(1, 1, 1)
 
-local settings = { killer = true, survivor = true, names = true }
+local settings = { esp = true, names = true, outline = true }
 
 -- ESP ----------------------------------------------------
 
-local function getRole(player)
-	local name = player:GetAttribute("Role") or (player.Team and player.Team.Name)
-	if name == KILLER_NAME then return "Killer" end
-	if name == SURVIVOR_NAME then return "Survivor" end
-	return nil
+local function isEnemy(player)
+	return player.Team ~= nil
+		and localPlayer.Team ~= nil
+		and player.Team ~= localPlayer.Team
 end
 
 local function clear(character)
-	local h = character:FindFirstChild("ESPHighlight")
-	if h then h:Destroy() end
-	local g = character:FindFirstChild("ESPLabel")
-	if g then g:Destroy() end
+	for _, name in ipairs({ "ESPHighlight", "ESPLabel" }) do
+		local obj = character:FindFirstChild(name)
+		if obj then obj:Destroy() end
+	end
 end
 
 local function refresh(player)
@@ -40,30 +32,28 @@ local function refresh(player)
 	local character = player.Character
 	if not character then return end
 
-	local role = getRole(player)
-	local enabled = (role == "Killer" and settings.killer)
-		or (role == "Survivor" and settings.survivor)
-	if not enabled then
+	if not (settings.esp and isEnemy(player)) then
 		clear(character)
 		return
 	end
 
-	local color = role == "Killer" and KILLER_COLOR or SURVIVOR_COLOR
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root then return end
 
 	local h = character:FindFirstChild("ESPHighlight")
 	if not h then
 		h = Instance.new("Highlight")
 		h.Name = "ESPHighlight"
 		h.FillTransparency = 0.45
-		h.OutlineColor = WHITE
 		h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 		h.Parent = character
 	end
-	h.FillColor = color
+	h.FillColor = player.TeamColor.Color
+	h.OutlineColor = WHITE
+	h.OutlineTransparency = settings.outline and 0 or 1
 
-	local root = character:FindFirstChild("HumanoidRootPart")
 	local gui = character:FindFirstChild("ESPLabel")
-	if settings.names and root then
+	if settings.names then
 		if not gui then
 			gui = Instance.new("BillboardGui")
 			gui.Name = "ESPLabel"
@@ -84,7 +74,6 @@ local function refresh(player)
 			text.Text = player.DisplayName
 			text.Parent = gui
 		end
-		gui.Text.TextStrokeColor3 = role == "Killer" and KILLER_COLOR or BLACK
 	elseif gui then
 		gui:Destroy()
 	end
@@ -99,21 +88,22 @@ end
 local function onPlayerAdded(player)
 	if player == localPlayer then return end
 	player.CharacterAdded:Connect(function()
-		task.wait()
+		task.wait(0.2)
 		refresh(player)
 	end)
-	player:GetPropertyChangedSignal("Team"):Connect(function() refresh(player) end)
-	player:GetAttributeChangedSignal("Role"):Connect(function() refresh(player) end)
+	player:GetPropertyChangedSignal("Team"):Connect(function()
+		refresh(player)
+	end)
 	refresh(player)
 end
 
 for _, p in ipairs(Players:GetPlayers()) do onPlayerAdded(p) end
 Players.PlayerAdded:Connect(onPlayerAdded)
+localPlayer:GetPropertyChangedSignal("Team"):Connect(refreshAll)
 
 RunService.RenderStepped:Connect(function()
 	if not settings.names then return end
-	local myChar = localPlayer.Character
-	local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+	local myRoot = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
 	if not myRoot then return end
 	for _, p in ipairs(Players:GetPlayers()) do
 		local char = p.Character
@@ -129,12 +119,12 @@ end)
 
 -- МЕНЮ ---------------------------------------------------
 
-local HEADER_H, TABS_H, BODY_H = 44, 32, 110
-local OPEN_SIZE = UDim2.fromOffset(240, HEADER_H + TABS_H + BODY_H)
-local CLOSED_SIZE = UDim2.fromOffset(240, HEADER_H)
+local WIDTH, HEADER_H, BODY_H = 230, 44, 128
+local OPEN_SIZE = UDim2.fromOffset(WIDTH, HEADER_H + BODY_H)
+local CLOSED_SIZE = UDim2.fromOffset(WIDTH, HEADER_H)
 
 local screen = Instance.new("ScreenGui")
-screen.Name = "TornadoHub"
+screen.Name = "ESPMenu"
 screen.ResetOnSpawn = false
 screen.Parent = localPlayer:WaitForChild("PlayerGui")
 
@@ -149,44 +139,26 @@ local frameStroke = Instance.new("UIStroke", frame)
 frameStroke.Color = WHITE
 frameStroke.Thickness = 2
 
--- Шапка
 local header = Instance.new("Frame")
 header.Size = UDim2.new(1, 0, 0, HEADER_H)
 header.BackgroundColor3 = GRAY
 header.BorderSizePixel = 0
 header.Parent = frame
+Instance.new("UICorner", header).CornerRadius = UDim.new(0, 12)
 local grad = Instance.new("UIGradient", header)
 grad.Color = ColorSequence.new(Color3.fromRGB(50, 50, 50), Color3.fromRGB(8, 8, 8))
 grad.Rotation = 90
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -60, 0, 24)
-title.Position = UDim2.fromOffset(14, 5)
+title.Size = UDim2.new(1, -60, 1, 0)
+title.Position = UDim2.fromOffset(14, 0)
 title.BackgroundTransparency = 1
-title.Text = "TORNADO HUB"
+title.Text = "ESP MENU"
 title.TextColor3 = WHITE
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Font = Enum.Font.GothamBlack
 title.TextSize = 18
 title.Parent = header
-
-local subtitle = Instance.new("TextLabel")
-subtitle.Size = UDim2.new(1, -60, 0, 12)
-subtitle.Position = UDim2.fromOffset(14, 28)
-subtitle.BackgroundTransparency = 1
-subtitle.Text = "BLACK  ×  WHITE EDITION"
-subtitle.TextColor3 = Color3.fromRGB(170, 170, 170)
-subtitle.TextXAlignment = Enum.TextXAlignment.Left
-subtitle.Font = Enum.Font.GothamMedium
-subtitle.TextSize = 9
-subtitle.Parent = header
-
-local accent = Instance.new("Frame")
-accent.Size = UDim2.new(1, 0, 0, 2)
-accent.Position = UDim2.new(0, 0, 1, -2)
-accent.BackgroundColor3 = WHITE
-accent.BorderSizePixel = 0
-accent.Parent = header
 
 local collapseBtn = Instance.new("TextButton")
 collapseBtn.Size = UDim2.fromOffset(28, 26)
@@ -200,74 +172,23 @@ collapseBtn.AutoButtonColor = false
 collapseBtn.Parent = header
 Instance.new("UICorner", collapseBtn).CornerRadius = UDim.new(0, 7)
 
--- Вкладки
-local tabs = Instance.new("Frame")
-tabs.Size = UDim2.new(1, -20, 0, 24)
-tabs.Position = UDim2.fromOffset(10, HEADER_H + 6)
-tabs.BackgroundTransparency = 1
-tabs.Parent = frame
-local tabLayout = Instance.new("UIListLayout", tabs)
-tabLayout.FillDirection = Enum.FillDirection.Horizontal
-tabLayout.Padding = UDim.new(0, 6)
-
 local body = Instance.new("Frame")
 body.Size = UDim2.new(1, 0, 0, BODY_H)
-body.Position = UDim2.fromOffset(0, HEADER_H + TABS_H)
+body.Position = UDim2.fromOffset(0, HEADER_H)
 body.BackgroundTransparency = 1
 body.Parent = frame
 
-local pages, tabButtons = {}, {}
-
-local function selectTab(name)
-	for n, page in pairs(pages) do
-		page.Visible = (n == name)
-		tabButtons[n].BackgroundColor3 = (n == name) and WHITE or GRAY
-		tabButtons[n].TextColor3 = (n == name) and BLACK or WHITE
-	end
-end
-
-local function makeTab(name)
-	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.fromOffset(70, 24)
-	btn.Text = name
-	btn.Font = Enum.Font.GothamBold
-	btn.TextSize = 12
-	btn.AutoButtonColor = false
-	btn.Parent = tabs
-	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
-	tabButtons[name] = btn
-
-	local page = Instance.new("Frame")
-	page.Size = UDim2.fromScale(1, 1)
-	page.BackgroundTransparency = 1
-	page.Visible = false
-	page.Parent = body
-	pages[name] = page
-
-	btn.MouseButton1Click:Connect(function() selectTab(name) end)
-	return page
-end
-
-local function makeToggle(parent, text, y, key, dot)
+local function makeToggle(text, y, key)
 	local row = Instance.new("Frame")
 	row.Size = UDim2.new(1, -20, 0, 32)
 	row.Position = UDim2.fromOffset(10, y)
 	row.BackgroundColor3 = GRAY
-	row.Parent = parent
+	row.Parent = body
 	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
 
-	if dot then
-		local d = Instance.new("Frame")
-		d.Size = UDim2.fromOffset(10, 10)
-		d.Position = UDim2.fromOffset(10, 11)
-		d.BackgroundColor3 = dot
-		d.Parent = row
-		Instance.new("UICorner", d).CornerRadius = UDim.new(1, 0)
-	end
-
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, -90, 1, 0)
-	label.Position = UDim2.fromOffset(dot and 28 or 12, 0)
+	label.Size = UDim2.new(1, -70, 1, 0)
+	label.Position = UDim2.fromOffset(12, 0)
 	label.BackgroundTransparency = 1
 	label.Text = text
 	label.TextColor3 = WHITE
@@ -309,24 +230,25 @@ local function makeToggle(parent, text, y, key, dot)
 	end)
 end
 
-local espPage = makeTab("ESP")
-local visualPage = makeTab("VISUAL")
-
-makeToggle(espPage, "Killer ESP", 6, "killer", KILLER_COLOR)
-makeToggle(espPage, "Survive ESP", 44, "survivor", SURVIVOR_COLOR)
-makeToggle(visualPage, "Names + Distance", 6, "names")
-
-selectTab("ESP")
+makeToggle("Подсветка", 6, "esp")
+makeToggle("Имена + дистанция", 44, "names")
+makeToggle("Обводка", 82, "outline")
 
 -- Сворачивание
 local collapsed = false
 collapseBtn.MouseButton1Click:Connect(function()
 	collapsed = not collapsed
 	collapseBtn.Text = collapsed and "+" or "–"
+	if not collapsed then body.Visible = true end
 	local tween = TweenService:Create(frame, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {
 		Size = collapsed and CLOSED_SIZE or OPEN_SIZE,
 	})
 	tween:Play()
+	if collapsed then
+		tween.Completed:Connect(function()
+			if collapsed then body.Visible = false end
+		end)
+	end
 end)
 
 -- Перетаскивание за шапку
@@ -356,7 +278,7 @@ UserInputService.InputChanged:Connect(function(input)
 	end
 end)
 
--- Скрыть/показать меню целиком на RightShift
+-- Показать/скрыть меню на RightShift
 UserInputService.InputBegan:Connect(function(input, processed)
 	if not processed and input.KeyCode == Enum.KeyCode.RightShift then
 		screen.Enabled = not screen.Enabled
