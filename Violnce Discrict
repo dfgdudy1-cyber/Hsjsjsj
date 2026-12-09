@@ -3,16 +3,13 @@
 -- ==========================================
 
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
-local LocalPlayer = Players.LocalPlayer
-local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
 
--- ==========================================
--- НАСТРОЙКИ
--- ==========================================
+-- Настройки меню
 local MenuSettings = {
     Title = "Violence District",
     Width = 250,
@@ -24,12 +21,8 @@ local MenuSettings = {
     Font = Enum.Font.GothicBold
 }
 
--- Состояние
-local isESPOn = false
-local espMode = "Killer" -- Killer или Survive
-
 -- ==========================================
--- GUI СОЗДАНИЕ
+-- СОЗДАНИЕ GUI
 -- ==========================================
 
 -- Основной экран
@@ -37,7 +30,7 @@ local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "ViolenceMenu"
 screenGui.ResetOnSpawn = false
 screenGui.ZIndexBehavior = ZIndexBehavior.Sibling
-screenGui.Parent = PlayerGui
+screenGui.Parent = playerGui
 
 -- Главное окно
 local mainFrame = Instance.new("Frame")
@@ -60,6 +53,7 @@ titleBar.Parent = mainFrame
 local titleLabel = Instance.new("TextLabel")
 titleLabel.Name = "TitleLabel"
 titleLabel.Size = UDim2.new(1, -40, 1, 0)
+titleLabel.Position = UDim2.new(0, 5, 0, 0)
 titleLabel.BackgroundTransparency = 1
 titleLabel.Text = MenuSettings.Title
 titleLabel.TextColor3 = MenuSettings.TextColor
@@ -112,7 +106,7 @@ local function createButton(name, yPos, callback)
     return btn
 end
 
--- Кнопки меню
+-- Кнопки
 local espBtn = createButton("ESP", 10, function()
     toggleESP()
 end)
@@ -127,12 +121,17 @@ end)
 -- ЛОГИКА ESP
 -- ==========================================
 
+-- ИСПРАВЛЕНО: было "f", стало "false"
+local isESPOn = false 
+local espMode = "Killer" -- По умолчанию включен режим Killer
+
 local highlights = {}
 
 function toggleESP()
     isESPOn = not isESPOn
     if isESPOn then
         print("ESP Включен")
+        updateHighlights()
     else
         print("ESP Выключен")
         clearHighlights()
@@ -141,7 +140,7 @@ end
 
 function setMode(mode)
     espMode = mode
-    print("Режим: " .. mode)
+    print("Режим изменен на: " .. mode)
     if isESPOn then
         clearHighlights()
         updateHighlights()
@@ -158,37 +157,35 @@ end
 function updateHighlights()
     clearHighlights()
     
-    for _, player in pairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Humanoid") then
-            local character = player.Character
-            local humanoid = character:FindFirstChild("Humanoid")
+    for _, plr in pairs(Players:GetPlayers()) do
+        if plr ~= player and plr.Character and plr.Character:FindFirstChild("Humanoid") then
+            local char = plr.Character
+            local hum = char:FindFirstChild("Humanoid")
             
-            if humanoid then
+            if hum then
                 local highlight = Instance.new("Highlight")
-                highlight.Name = "ESP_Highlight_" .. player.Name
+                highlight.Name = "ESP_" .. plr.Name
                 highlight.FillTransparency = 0.5
                 highlight.OutlineTransparency = 0
-                highlight.Adornee = character
+                highlight.Adornee = char
                 
                 if espMode == "Killer" then
-                    -- Для Killers: Красный цвет
-                    highlight.FillColor = Color3.fromRGB(255, 0, 0)
+                    highlight.FillColor = Color3.fromRGB(255, 0, 0) -- Красный
                     highlight.OutlineColor = Color3.fromRGB(255, 0, 0)
                 else
-                    -- Для Survivors: Синий цвет
-                    highlight.FillColor = Color3.fromRGB(0, 120, 255)
+                    highlight.FillColor = Color3.fromRGB(0, 120, 255) -- Синий
                     highlight.OutlineColor = Color3.fromRGB(0, 120, 255)
                 end
                 
-                highlight.Parent = character
+                highlight.Parent = char
                 table.insert(highlights, highlight)
             end
         end
     end
 end
 
--- Обновление каждые 0.5 секунды
-RunService.Heartbeat:Connect(function()
+-- Обновление ESP каждый кадр
+game:GetService("RunService").Heartbeat:Connect(function()
     if isESPOn then
         updateHighlights()
     end
@@ -197,4 +194,4 @@ end)
 -- Обработка кнопки сворачивания
 minimizeButton.MouseButton1Click:Connect(function()
     mainFrame.Visible = not mainFrame.Visible
-end)
+end) 
