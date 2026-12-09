@@ -1,5 +1,5 @@
 -- ==========================================
--- VIOLENCE DISTRICT ESP HUB
+-- VIOLENCE DISTRICT ESP HUB (ИСПРАВЛЕННАЯ ВЕРСИЯ)
 -- ==========================================
 
 local Players = game:GetService("Players")
@@ -194,4 +194,4 @@ end)
 -- Обработка кнопки сворачивания
 minimizeButton.MouseButton1Click:Connect(function()
     mainFrame.Visible = not mainFrame.Visible
-end) 
+end)
