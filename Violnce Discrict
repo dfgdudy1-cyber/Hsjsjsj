@@ -1,5 +1,17 @@
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
 local localPlayer = Players.LocalPlayer
+
+local PURPLE = Color3.fromRGB(138, 63, 252)
+local DARK_PURPLE = Color3.fromRGB(88, 28, 180)
+local WHITE = Color3.new(1, 1, 1)
+
+local settings = { esp = true, names = true }
+
+-- ESP ----------------------------------------------------
 
 local function isEnemy(player)
 	return player.Team ~= nil
@@ -7,31 +19,65 @@ local function isEnemy(player)
 		and player.Team ~= localPlayer.Team
 end
 
+local function clear(character)
+	local h = character:FindFirstChild("ESPHighlight")
+	if h then h:Destroy() end
+	local g = character:FindFirstChild("ESPLabel")
+	if g then g:Destroy() end
+end
+
 local function refresh(player)
 	if player == localPlayer then return end
 	local character = player.Character
 	if not character then return end
 
-	local existing = character:FindFirstChild("ESPHighlight")
+	if not (settings.esp and isEnemy(player)) then
+		clear(character)
+		return
+	end
 
-	if isEnemy(player) then
-		if not existing then
-			existing = Instance.new("Highlight")
-			existing.Name = "ESPHighlight"
-			existing.FillTransparency = 0.5
-			existing.OutlineColor = Color3.new(1, 1, 1)
-			existing.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-			existing.Parent = character
+	if not character:FindFirstChild("ESPHighlight") then
+		local h = Instance.new("Highlight")
+		h.Name = "ESPHighlight"
+		h.FillColor = PURPLE
+		h.FillTransparency = 0.5
+		h.OutlineColor = WHITE
+		h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		h.Parent = character
+	end
+
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local gui = character:FindFirstChild("ESPLabel")
+	if settings.names and root then
+		if not gui then
+			gui = Instance.new("BillboardGui")
+			gui.Name = "ESPLabel"
+			gui.Adornee = root
+			gui.Size = UDim2.fromOffset(150, 26)
+			gui.StudsOffset = Vector3.new(0, 3, 0)
+			gui.AlwaysOnTop = true
+			gui.Parent = character
+
+			local text = Instance.new("TextLabel")
+			text.Name = "Text"
+			text.Size = UDim2.fromScale(1, 1)
+			text.BackgroundTransparency = 1
+			text.TextColor3 = WHITE
+			text.TextStrokeColor3 = DARK_PURPLE
+			text.TextStrokeTransparency = 0
+			text.TextScaled = true
+			text.Font = Enum.Font.GothamBold
+			text.Text = player.DisplayName
+			text.Parent = gui
 		end
-		existing.FillColor = player.TeamColor.Color
-	elseif existing then
-		existing:Destroy()
+	elseif gui then
+		gui:Destroy()
 	end
 end
 
 local function refreshAll()
-	for _, player in ipairs(Players:GetPlayers()) do
-		refresh(player)
+	for _, p in ipairs(Players:GetPlayers()) do
+		refresh(p)
 	end
 end
 
@@ -47,8 +93,179 @@ local function onPlayerAdded(player)
 	refresh(player)
 end
 
-for _, player in ipairs(Players:GetPlayers()) do
-	onPlayerAdded(player)
+for _, p in ipairs(Players:GetPlayers()) do
+	onPlayerAdded(p)
 end
 Players.PlayerAdded:Connect(onPlayerAdded)
 localPlayer:GetPropertyChangedSignal("Team"):Connect(refreshAll)
+
+RunService.RenderStepped:Connect(function()
+	if not settings.names then return end
+	local myChar = localPlayer.Character
+	local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+	if not myRoot then return end
+	for _, p in ipairs(Players:GetPlayers()) do
+		local char = p.Character
+		local gui = char and char:FindFirstChild("ESPLabel")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local text = gui and gui:FindFirstChild("Text")
+		if text and root then
+			local dist = math.floor((myRoot.Position - root.Position).Magnitude)
+			text.Text = string.format("%s [%d]", p.DisplayName, dist)
+		end
+	end
+end)
+
+-- МЕНЮ ---------------------------------------------------
+
+local HEADER_H = 36
+local BODY_H = 96
+local OPEN_SIZE = UDim2.fromOffset(220, HEADER_H + BODY_H)
+local CLOSED_SIZE = UDim2.fromOffset(220, HEADER_H)
+
+local screen = Instance.new("ScreenGui")
+screen.Name = "ESPMenu"
+screen.ResetOnSpawn = false
+screen.Parent = localPlayer:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = OPEN_SIZE
+frame.Position = UDim2.fromOffset(20, 80)
+frame.BackgroundColor3 = WHITE
+frame.ClipsDescendants = true
+frame.Parent = screen
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+local stroke = Instance.new("UIStroke", frame)
+stroke.Color = PURPLE
+stroke.Thickness = 2
+
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, HEADER_H)
+header.BackgroundColor3 = PURPLE
+header.BorderSizePixel = 0
+header.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -50, 1, 0)
+title.Position = UDim2.fromOffset(12, 0)
+title.BackgroundTransparency = 1
+title.Text = "ESP MENU"
+title.TextColor3 = WHITE
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Font = Enum.Font.GothamBold
+title.TextSize = 15
+title.Parent = header
+
+local collapseBtn = Instance.new("TextButton")
+collapseBtn.Size = UDim2.fromOffset(28, 24)
+collapseBtn.Position = UDim2.new(1, -36, 0.5, -12)
+collapseBtn.BackgroundColor3 = WHITE
+collapseBtn.Text = "–"
+collapseBtn.TextColor3 = PURPLE
+collapseBtn.Font = Enum.Font.GothamBold
+collapseBtn.TextSize = 18
+collapseBtn.AutoButtonColor = false
+collapseBtn.Parent = header
+Instance.new("UICorner", collapseBtn).CornerRadius = UDim.new(0, 6)
+
+local body = Instance.new("Frame")
+body.Size = UDim2.new(1, 0, 0, BODY_H)
+body.Position = UDim2.fromOffset(0, HEADER_H)
+body.BackgroundTransparency = 1
+body.Parent = frame
+
+local function makeToggle(text, y, key, onChange)
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, -80, 0, 32)
+	label.Position = UDim2.fromOffset(14, y)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = DARK_PURPLE
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Font = Enum.Font.GothamMedium
+	label.TextSize = 14
+	label.Parent = body
+
+	local pill = Instance.new("TextButton")
+	pill.Size = UDim2.fromOffset(46, 24)
+	pill.Position = UDim2.new(1, -60, 0, y + 4)
+	pill.Text = ""
+	pill.AutoButtonColor = false
+	pill.Parent = body
+	Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
+	local pillStroke = Instance.new("UIStroke", pill)
+	pillStroke.Color = PURPLE
+	pillStroke.Thickness = 2
+
+	local knob = Instance.new("Frame")
+	knob.Size = UDim2.fromOffset(16, 16)
+	knob.BackgroundColor3 = WHITE
+	knob.Parent = pill
+	Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
+
+	local function render()
+		local on = settings[key]
+		local info = TweenInfo.new(0.15)
+		TweenService:Create(pill, info, {
+			BackgroundColor3 = on and PURPLE or Color3.fromRGB(230, 220, 250),
+		}):Play()
+		TweenService:Create(knob, info, {
+			Position = on and UDim2.fromOffset(26, 4) or UDim2.fromOffset(4, 4),
+			BackgroundColor3 = on and WHITE or PURPLE,
+		}):Play()
+	end
+	render()
+
+	pill.MouseButton1Click:Connect(function()
+		settings[key] = not settings[key]
+		render()
+		onChange()
+	end)
+end
+
+makeToggle("Подсветка врагов", 8, "esp", refreshAll)
+makeToggle("Имена и дистанция", 46, "names", refreshAll)
+
+-- Сворачивание
+local collapsed = false
+collapseBtn.MouseButton1Click:Connect(function()
+	collapsed = not collapsed
+	collapseBtn.Text = collapsed and "+" or "–"
+	if not collapsed then body.Visible = true end
+	local tween = TweenService:Create(frame, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {
+		Size = collapsed and CLOSED_SIZE or OPEN_SIZE,
+	})
+	tween:Play()
+	if collapsed then
+		tween.Completed:Connect(function()
+			if collapsed then body.Visible = false end
+		end)
+	end
+end)
+
+-- Перетаскивание за заголовок
+local dragging, dragStart, startPos
+header.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+		or input.UserInputType == Enum.UserInputType.Touch) then
+		local d = input.Position - dragStart
+		frame.Position = UDim2.new(
+			startPos.X.Scale, startPos.X.Offset + d.X,
+			startPos.Y.Scale, startPos.Y.Offset + d.Y
+		)
+	end
+end)
