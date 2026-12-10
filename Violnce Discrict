@@ -1,132 +1,303 @@
+
+-- TORNADO HUB
+-- ESP + AUTO GEN
+-- For your own Roblox game
+
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local localPlayer = Players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui")
 
 local BLACK = Color3.fromRGB(12, 12, 12)
 local GRAY = Color3.fromRGB(34, 34, 34)
 local LIGHT_GRAY = Color3.fromRGB(90, 90, 90)
 local WHITE = Color3.new(1, 1, 1)
+local GREEN = Color3.fromRGB(60, 210, 120)
 
-local settings = { esp = true, names = true, outline = true }
+local settings = {
+    esp = true,
+    names = true,
+    outline = true,
+    autoGen = false
+}
 
--- ESP ----------------------------------------------------
+--==================================================
+-- ESP
+--==================================================
 
 local function isEnemy(player)
-	return player.Team ~= nil
-		and localPlayer.Team ~= nil
-		and player.Team ~= localPlayer.Team
+    return player.Team ~= nil
+        and localPlayer.Team ~= nil
+        and player.Team ~= localPlayer.Team
 end
 
 local function clear(character)
-	for _, name in ipairs({ "ESPHighlight", "ESPLabel" }) do
-		local obj = character:FindFirstChild(name)
-		if obj then obj:Destroy() end
-	end
+    for _, name in ipairs({"ESPHighlight", "ESPLabel"}) do
+        local obj = character:FindFirstChild(name)
+        if obj then obj:Destroy() end
+    end
 end
 
 local function refresh(player)
-	if player == localPlayer then return end
-	local character = player.Character
-	if not character then return end
+    if player == localPlayer then return end
 
-	if not (settings.esp and isEnemy(player)) then
-		clear(character)
-		return
-	end
+    local character = player.Character
+    if not character then return end
 
-	local root = character:FindFirstChild("HumanoidRootPart")
-	if not root then return end
+    if not (settings.esp and isEnemy(player)) then
+        clear(character)
+        return
+    end
 
-	local h = character:FindFirstChild("ESPHighlight")
-	if not h then
-		h = Instance.new("Highlight")
-		h.Name = "ESPHighlight"
-		h.FillTransparency = 0.45
-		h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-		h.Parent = character
-	end
-	h.FillColor = player.TeamColor.Color
-	h.OutlineColor = WHITE
-	h.OutlineTransparency = settings.outline and 0 or 1
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
 
-	local gui = character:FindFirstChild("ESPLabel")
-	if settings.names then
-		if not gui then
-			gui = Instance.new("BillboardGui")
-			gui.Name = "ESPLabel"
-			gui.Adornee = root
-			gui.Size = UDim2.fromOffset(150, 24)
-			gui.StudsOffset = Vector3.new(0, 3, 0)
-			gui.AlwaysOnTop = true
-			gui.Parent = character
+    local h = character:FindFirstChild("ESPHighlight")
 
-			local text = Instance.new("TextLabel")
-			text.Name = "Text"
-			text.Size = UDim2.fromScale(1, 1)
-			text.BackgroundTransparency = 1
-			text.TextColor3 = WHITE
-			text.TextStrokeTransparency = 0
-			text.TextScaled = true
-			text.Font = Enum.Font.GothamBold
-			text.Text = player.DisplayName
-			text.Parent = gui
-		end
-	elseif gui then
-		gui:Destroy()
-	end
+    if not h then
+        h = Instance.new("Highlight")
+        h.Name = "ESPHighlight"
+        h.FillTransparency = 0.45
+        h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        h.Parent = character
+    end
+
+    h.FillColor = player.TeamColor.Color
+    h.OutlineColor = WHITE
+    h.OutlineTransparency = settings.outline and 0 or 1
+
+    local gui = character:FindFirstChild("ESPLabel")
+
+    if settings.names then
+        if not gui then
+            gui = Instance.new("BillboardGui")
+            gui.Name = "ESPLabel"
+            gui.Adornee = root
+            gui.Size = UDim2.fromOffset(150, 24)
+            gui.StudsOffset = Vector3.new(0, 3, 0)
+            gui.AlwaysOnTop = true
+            gui.Parent = character
+
+            local text = Instance.new("TextLabel")
+            text.Name = "Text"
+            text.Size = UDim2.fromScale(1, 1)
+            text.BackgroundTransparency = 1
+            text.TextColor3 = WHITE
+            text.TextStrokeTransparency = 0
+            text.TextScaled = true
+            text.Font = Enum.Font.GothamBold
+            text.Text = player.DisplayName
+            text.Parent = gui
+        end
+    elseif gui then
+        gui:Destroy()
+    end
 end
 
 local function refreshAll()
-	for _, p in ipairs(Players:GetPlayers()) do
-		refresh(p)
-	end
+    for _, p in ipairs(Players:GetPlayers()) do
+        refresh(p)
+    end
 end
 
 local function onPlayerAdded(player)
-	if player == localPlayer then return end
-	player.CharacterAdded:Connect(function()
-		task.wait(0.2)
-		refresh(player)
-	end)
-	player:GetPropertyChangedSignal("Team"):Connect(function()
-		refresh(player)
-	end)
-	refresh(player)
+    if player == localPlayer then return end
+
+    player.CharacterAdded:Connect(function()
+        task.wait(0.2)
+        refresh(player)
+    end)
+
+    player:GetPropertyChangedSignal("Team"):Connect(function()
+        refresh(player)
+    end)
+
+    refresh(player)
 end
 
-for _, p in ipairs(Players:GetPlayers()) do onPlayerAdded(p) end
+for _, p in ipairs(Players:GetPlayers()) do
+    onPlayerAdded(p)
+end
+
 Players.PlayerAdded:Connect(onPlayerAdded)
 localPlayer:GetPropertyChangedSignal("Team"):Connect(refreshAll)
 
 RunService.RenderStepped:Connect(function()
-	if not settings.names then return end
-	local myRoot = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
-	if not myRoot then return end
-	for _, p in ipairs(Players:GetPlayers()) do
-		local char = p.Character
-		local gui = char and char:FindFirstChild("ESPLabel")
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		local text = gui and gui:FindFirstChild("Text")
-		if text and root then
-			local dist = math.floor((myRoot.Position - root.Position).Magnitude)
-			text.Text = string.format("%s [%d]", p.DisplayName, dist)
-		end
-	end
+    if not settings.names then return end
+
+    local myRoot = localPlayer.Character
+        and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+
+    if not myRoot then return end
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        local char = p.Character
+        local gui = char and char:FindFirstChild("ESPLabel")
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        local text = gui and gui:FindFirstChild("Text")
+
+        if text and root then
+            local dist = math.floor(
+                (myRoot.Position - root.Position).Magnitude
+            )
+
+            text.Text = string.format(
+                "%s [%d]", p.DisplayName, dist
+            )
+        end
+    end
 end)
 
--- МЕНЮ ---------------------------------------------------
+--==================================================
+-- AUTO GEN
+--==================================================
 
-local WIDTH, HEADER_H, BODY_H = 230, 44, 128
+local AUTO_ACTION_PATH = {
+    "Survivor-mob",
+    "Controls",
+    "action",
+    "check"
+}
+
+local autoStatus = "OFF"
+local wasInsideZone = false
+
+local function getTeamState()
+    local team = localPlayer.Team
+    local teamName = team and team.Name:lower() or ""
+
+    if teamName:find("killer") then
+        return "killer"
+    elseif teamName:find("survivor") then
+        return "survivor"
+    end
+
+    return "other"
+end
+
+local function getActionButton()
+    local current = playerGui
+
+    for _, segment in ipairs(AUTO_ACTION_PATH) do
+        current = current and current:FindFirstChild(segment)
+    end
+
+    if current and current:IsA("GuiButton") then
+        return current
+    end
+
+    return nil
+end
+
+local function angleInZone(lineRotation, goalRotation)
+    local startOffset = 102
+    local endOffset = 116
+
+    local startAngle = (goalRotation + startOffset) % 360
+    local endAngle = (goalRotation + endOffset) % 360
+
+    if startAngle > endAngle then
+        return lineRotation >= startAngle
+            or lineRotation <= endAngle
+    end
+
+    return lineRotation >= startAngle
+        and lineRotation <= endAngle
+end
+
+local function setAutoStatus(status)
+    autoStatus = status
+end
+
+RunService.Heartbeat:Connect(function()
+    if not settings.autoGen then
+        wasInsideZone = false
+        setAutoStatus("OFF")
+        return
+    end
+
+    if getTeamState() ~= "survivor" then
+        wasInsideZone = false
+        setAutoStatus("WAITING FOR SURVIVOR")
+        return
+    end
+
+    local prompt = playerGui:FindFirstChild("SkillCheckPromptGui")
+
+    if not prompt then
+        wasInsideZone = false
+        setAutoStatus("WAITING FOR SKILL CHECK")
+        return
+    end
+
+    local check = prompt:FindFirstChild("Check")
+
+    if not check or not check.Visible then
+        wasInsideZone = false
+        setAutoStatus("WAITING FOR SKILL CHECK")
+        return
+    end
+
+    local line = check:FindFirstChild("Line")
+    local goal = check:FindFirstChild("Goal")
+
+    if not line or not goal then
+        wasInsideZone = false
+        setAutoStatus("GUI ELEMENTS NOT FOUND")
+        return
+    end
+
+    local lineRotation = line.Rotation % 360
+    local goalRotation = goal.Rotation % 360
+
+    local inside = angleInZone(lineRotation, goalRotation)
+
+    if inside and not wasInsideZone then
+        local button = getActionButton()
+
+        if button then
+            local success = pcall(function()
+                button:Activate()
+            end)
+
+            if success then
+                setAutoStatus("SKILL CHECK HIT")
+            else
+                setAutoStatus("INPUT FAILED")
+            end
+        else
+            setAutoStatus("ACTION BUTTON NOT FOUND")
+        end
+    elseif not inside then
+        setAutoStatus("TRACKING NEEDLE")
+    end
+
+    wasInsideZone = inside
+end)
+
+--==================================================
+-- MENU
+--==================================================
+
+local WIDTH = 230
+local HEADER_H = 44
+local BODY_H = 230
+
 local OPEN_SIZE = UDim2.fromOffset(WIDTH, HEADER_H + BODY_H)
 local CLOSED_SIZE = UDim2.fromOffset(WIDTH, HEADER_H)
+
+local oldScreen = playerGui:FindFirstChild("ESPMenu")
+if oldScreen then
+    oldScreen:Destroy()
+end
 
 local screen = Instance.new("ScreenGui")
 screen.Name = "ESPMenu"
 screen.ResetOnSpawn = false
-screen.Parent = localPlayer:WaitForChild("PlayerGui")
+screen.Parent = playerGui
 
 local frame = Instance.new("Frame")
 frame.Size = OPEN_SIZE
@@ -134,7 +305,9 @@ frame.Position = UDim2.fromOffset(20, 80)
 frame.BackgroundColor3 = BLACK
 frame.ClipsDescendants = true
 frame.Parent = screen
+
 Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
+
 local frameStroke = Instance.new("UIStroke", frame)
 frameStroke.Color = WHITE
 frameStroke.Thickness = 2
@@ -144,16 +317,21 @@ header.Size = UDim2.new(1, 0, 0, HEADER_H)
 header.BackgroundColor3 = GRAY
 header.BorderSizePixel = 0
 header.Parent = frame
+
 Instance.new("UICorner", header).CornerRadius = UDim.new(0, 12)
+
 local grad = Instance.new("UIGradient", header)
-grad.Color = ColorSequence.new(Color3.fromRGB(50, 50, 50), Color3.fromRGB(8, 8, 8))
+grad.Color = ColorSequence.new(
+    Color3.fromRGB(50, 50, 50),
+    Color3.fromRGB(8, 8, 8)
+)
 grad.Rotation = 90
 
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -60, 1, 0)
 title.Position = UDim2.fromOffset(14, 0)
 title.BackgroundTransparency = 1
-title.Text = "ESP MENU"
+title.Text = "TORNADO HUB"
 title.TextColor3 = WHITE
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Font = Enum.Font.GothamBlack
@@ -170,6 +348,7 @@ collapseBtn.Font = Enum.Font.GothamBold
 collapseBtn.TextSize = 18
 collapseBtn.AutoButtonColor = false
 collapseBtn.Parent = header
+
 Instance.new("UICorner", collapseBtn).CornerRadius = UDim.new(0, 7)
 
 local body = Instance.new("Frame")
@@ -178,109 +357,190 @@ body.Position = UDim2.fromOffset(0, HEADER_H)
 body.BackgroundTransparency = 1
 body.Parent = frame
 
-local function makeToggle(text, y, key)
-	local row = Instance.new("Frame")
-	row.Size = UDim2.new(1, -20, 0, 32)
-	row.Position = UDim2.fromOffset(10, y)
-	row.BackgroundColor3 = GRAY
-	row.Parent = body
-	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
-
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, -70, 1, 0)
-	label.Position = UDim2.fromOffset(12, 0)
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.TextColor3 = WHITE
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.Font = Enum.Font.GothamBold
-	label.TextSize = 13
-	label.Parent = row
-
-	local pill = Instance.new("TextButton")
-	pill.Size = UDim2.fromOffset(44, 22)
-	pill.Position = UDim2.new(1, -54, 0.5, -11)
-	pill.Text = ""
-	pill.AutoButtonColor = false
-	pill.Parent = row
-	Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
-
-	local knob = Instance.new("Frame")
-	knob.Size = UDim2.fromOffset(16, 16)
-	knob.Parent = pill
-	Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
-
-	local function render()
-		local on = settings[key]
-		local info = TweenInfo.new(0.15)
-		TweenService:Create(pill, info, {
-			BackgroundColor3 = on and WHITE or LIGHT_GRAY,
-		}):Play()
-		TweenService:Create(knob, info, {
-			Position = on and UDim2.fromOffset(25, 3) or UDim2.fromOffset(3, 3),
-			BackgroundColor3 = on and BLACK or WHITE,
-		}):Play()
-	end
-	render()
-
-	pill.MouseButton1Click:Connect(function()
-		settings[key] = not settings[key]
-		render()
-		refreshAll()
-	end)
+local function makeSection(text, y)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -20, 0, 20)
+    label.Position = UDim2.fromOffset(10, y)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = WHITE
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Font = Enum.Font.GothamBlack
+    label.TextSize = 13
+    label.Parent = body
 end
 
-makeToggle("Подсветка", 6, "esp")
-makeToggle("Имена + дистанция", 44, "names")
-makeToggle("Обводка", 82, "outline")
+local function makeToggle(text, y, key)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, -20, 0, 32)
+    row.Position = UDim2.fromOffset(10, y)
+    row.BackgroundColor3 = GRAY
+    row.Parent = body
 
--- Сворачивание
-local collapsed = false
-collapseBtn.MouseButton1Click:Connect(function()
-	collapsed = not collapsed
-	collapseBtn.Text = collapsed and "+" or "–"
-	if not collapsed then body.Visible = true end
-	local tween = TweenService:Create(frame, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {
-		Size = collapsed and CLOSED_SIZE or OPEN_SIZE,
-	})
-	tween:Play()
-	if collapsed then
-		tween.Completed:Connect(function()
-			if collapsed then body.Visible = false end
-		end)
-	end
+    Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -70, 1, 0)
+    label.Position = UDim2.fromOffset(12, 0)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = WHITE
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 13
+    label.Parent = row
+
+    local pill = Instance.new("TextButton")
+    pill.Size = UDim2.fromOffset(44, 22)
+    pill.Position = UDim2.new(1, -54, 0.5, -11)
+    pill.Text = ""
+    pill.AutoButtonColor = false
+    pill.Parent = row
+
+    Instance.new("UICorner", pill).CornerRadius = UDim.new(1, 0)
+
+    local knob = Instance.new("Frame")
+    knob.Size = UDim2.fromOffset(16, 16)
+    knob.Parent = pill
+
+    Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
+
+    local function render()
+        local on = settings[key]
+        local info = TweenInfo.new(0.15)
+
+        TweenService:Create(pill, info, {
+            BackgroundColor3 = on and WHITE or LIGHT_GRAY
+        }):Play()
+
+        TweenService:Create(knob, info, {
+            Position = on
+                and UDim2.fromOffset(25, 3)
+                or UDim2.fromOffset(3, 3),
+
+            BackgroundColor3 = on and BLACK or WHITE
+        }):Play()
+    end
+
+    render()
+
+    pill.MouseButton1Click:Connect(function()
+        settings[key] = not settings[key]
+        render()
+        refreshAll()
+
+        if key == "autoGen" and not settings.autoGen then
+            wasInsideZone = false
+        end
+    end)
+end
+
+makeSection("ESP", 5)
+makeToggle("Подсветка", 26, "esp")
+makeToggle("Имена + дистанция", 64, "names")
+makeToggle("Обводка", 102, "outline")
+
+makeSection("AUTO GEN", 143)
+makeToggle("Auto Skill Check", 166, "autoGen")
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, -20, 0, 20)
+statusLabel.Position = UDim2.fromOffset(10, 204)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "STATUS: OFF"
+statusLabel.TextColor3 = GREEN
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.Font = Enum.Font.GothamBold
+statusLabel.TextSize = 10
+statusLabel.Parent = body
+
+-- Update Auto Gen status
+task.spawn(function()
+    while screen.Parent do
+        statusLabel.Text = "STATUS: " .. autoStatus
+        task.wait(0.15)
+    end
 end)
 
--- Перетаскивание за шапку
+--==================================================
+-- COLLAPSE
+--==================================================
+
+local collapsed = false
+
+collapseBtn.MouseButton1Click:Connect(function()
+    collapsed = not collapsed
+    collapseBtn.Text = collapsed and "+" or "–"
+
+    if not collapsed then
+        body.Visible = true
+    end
+
+    local tween = TweenService:Create(
+        frame,
+        TweenInfo.new(0.2, Enum.EasingStyle.Quad),
+        {
+            Size = collapsed and CLOSED_SIZE or OPEN_SIZE
+        }
+    )
+
+    tween:Play()
+
+    if collapsed then
+        tween.Completed:Connect(function()
+            if collapsed then
+                body.Visible = false
+            end
+        end)
+    end
+end)
+
+--==================================================
+-- DRAG MENU
+--==================================================
+
 local dragging, dragStart, startPos
+
 header.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1
-		or input.UserInputType == Enum.UserInputType.Touch then
-		dragging = true
-		dragStart = input.Position
-		startPos = frame.Position
-		input.Changed:Connect(function()
-			if input.UserInputState == Enum.UserInputState.End then
-				dragging = false
-			end
-		end)
-	end
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+
+        dragging = true
+        dragStart = input.Position
+        startPos = frame.Position
+
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
 end)
 
 UserInputService.InputChanged:Connect(function(input)
-	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
-		or input.UserInputType == Enum.UserInputType.Touch) then
-		local d = input.Position - dragStart
-		frame.Position = UDim2.new(
-			startPos.X.Scale, startPos.X.Offset + d.X,
-			startPos.Y.Scale, startPos.Y.Offset + d.Y
-		)
-	end
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
+        local d = input.Position - dragStart
+
+        frame.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + d.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + d.Y
+        )
+    end
 end)
 
--- Показать/скрыть меню на RightShift
+--==================================================
+-- RIGHT SHIFT
+--==================================================
+
 UserInputService.InputBegan:Connect(function(input, processed)
-	if not processed and input.KeyCode == Enum.KeyCode.RightShift then
-		screen.Enabled = not screen.Enabled
-	end
+    if not processed and input.KeyCode == Enum.KeyCode.RightShift then
+        screen.Enabled = not screen.Enabled
+    end
 end)
+
+print("TORNADO HUB loaded")
