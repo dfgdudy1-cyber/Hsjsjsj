@@ -1,4 +1,4 @@
--- === TORNADO HUB Aimbot (Alt Menu) ===
+-- === TORNADO HUB Aimbot (Mobile Delta Version) ===
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -6,11 +6,27 @@ local LocalPlayer = Players.LocalPlayer
 
 if not LocalPlayer then return end
 
+-- Главный экран
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "TornadoHubGUI"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui") 
 
+-- Кнопка открытия меню (висела на экране)
+local OpenBtn = Instance.new("TextButton")
+OpenBtn.Parent = ScreenGui
+OpenBtn.BackgroundColor3 = Color3.fromRGB(150, 50, 200)
+OpenBtn.Position = UDim2.new(0, 20, 0, 100) -- Левый край
+OpenBtn.Size = UDim2.new(0, 60, 0, 60)
+OpenBtn.Font = Enum.Font.GothamBold
+OpenBtn.Text = "HUB"
+OpenBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+OpenBtn.TextSize = 16
+OpenBtn.BorderSizePixel = 0
+local BtnCorner = Instance.new("UICorner", OpenBtn)
+BtnCorner.CornerRadius = UDim.new(1, 0)
+
+-- Главное меню
 local MainFrame = Instance.new("Frame")
 local Title = Instance.new("TextLabel")
 local ToggleBtn = Instance.new("TextButton")
@@ -20,12 +36,12 @@ local UICorner = Instance.new("UICorner")
 
 MainFrame.Parent = ScreenGui
 MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
-MainFrame.Position = UDim2.new(0.5, -150, 0.5, -150)
+MainFrame.Position = UDim2.new(0.5, -150, 0.5, -125)
 MainFrame.Size = UDim2.new(0, 300, 0, 250)
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
 MainFrame.Draggable = true
-MainFrame.Visible = false -- Изначально меню скрыто! Откроется на Alt
+MainFrame.Visible = false
 
 UICorner.Parent = MainFrame
 UICorner.CornerRadius = UDim.new(0, 10)
@@ -34,7 +50,7 @@ Title.Parent = MainFrame
 Title.BackgroundColor3 = Color3.fromRGB(150, 50, 200)
 Title.Size = UDim2.new(1, 0, 0, 40)
 Title.Font = Enum.Font.GothamBold
-Title.Text = "Tornado Hub | Нажми Alt"
+Title.Text = "Tornado Hub | Mobile"
 Title.TextColor3 = Color3.fromRGB(255, 255, 255)
 Title.TextSize = 18
 Title.BorderSizePixel = 0
@@ -42,67 +58,71 @@ local TitleCorner = Instance.new("UICorner", Title)
 TitleCorner.CornerRadius = UDim.new(0, 10)
 
 local AimEnabled = false
-local FOV = 150
-local Smoothness = 0.3
+local FOV = 200
+local Smoothness = 0.2
 
 ToggleBtn.Parent = MainFrame
 ToggleBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-ToggleBtn.Position = UDim2.new(0.1, 0, 0.25, 0)
+ToggleBtn.Position = UDim2.new(0.1, 0, 0.2, 0)
 ToggleBtn.Size = UDim2.new(0.8, 0, 0, 40)
 ToggleBtn.Font = Enum.Font.Gotham
-ToggleBtn.Text = "Aimbot: OFF (ПКМ)"
+ToggleBtn.Text = "Aimbot: OFF"
 ToggleBtn.TextColor3 = Color3.fromRGB(255, 50, 50)
 ToggleBtn.TextSize = 16
 ToggleBtn.BorderSizePixel = 0
-local BtnCorner = Instance.new("UICorner", ToggleBtn)
-BtnCorner.CornerRadius = UDim.new(0, 6)
-
-ToggleBtn.MouseButton1Click:Connect(function()
-    AimEnabled = not AimEnabled
-    if AimEnabled then
-        ToggleBtn.Text = "Aimbot: ON (ПКМ)"
-        ToggleBtn.TextColor3 = Color3.fromRGB(50, 255, 50)
-    else
-        ToggleBtn.Text = "Aimbot: OFF (ПКМ)"
-        ToggleBtn.TextColor3 = Color3.fromRGB(255, 50, 50)
-    end
-end)
+local TBtnCorner = Instance.new("UICorner", ToggleBtn)
+TBtnCorner.CornerRadius = UDim.new(0, 6)
 
 FOVSlider.Parent = MainFrame
 FOVSlider.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-FOVSlider.Position = UDim2.new(0.1, 0, 0.5, 0)
+FOVSlider.Position = UDim2.new(0.1, 0, 0.45, 0)
 FOVSlider.Size = UDim2.new(0.8, 0, 0, 35)
 FOVSlider.Font = Enum.Font.Gotham
-FOVSlider.Text = "FOV Radius: " .. FOV
+FOVSlider.Text = "FOV: " .. FOV
 FOVSlider.TextColor3 = Color3.fromRGB(255, 255, 255)
 FOVSlider.TextSize = 14
 FOVSlider.BorderSizePixel = 0
 local FovCorner = Instance.new("UICorner", FOVSlider)
 FovCorner.CornerRadius = UDim.new(0, 6)
 
-FOVSlider.MouseButton1Click:Connect(function()
-    FOV = FOV + 50
-    if FOV > 400 then FOV = 50 end
-    FOVSlider.Text = "FOV Radius: " .. FOV
-end)
-
 SmoothSlider.Parent = MainFrame
 SmoothSlider.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
 SmoothSlider.Position = UDim2.new(0.1, 0, 0.7, 0)
 SmoothSlider.Size = UDim2.new(0.8, 0, 0, 35)
 SmoothSlider.Font = Enum.Font.Gotham
-SmoothSlider.Text = "Smoothness: " .. Smoothness
+SmoothSlider.Text = "Smooth: " .. Smoothness
 SmoothSlider.TextColor3 = Color3.fromRGB(255, 255, 255)
 SmoothSlider.TextSize = 14
 SmoothSlider.BorderSizePixel = 0
 local SmoothCorner = Instance.new("UICorner", SmoothSlider)
 SmoothCorner.CornerRadius = UDim.new(0, 6)
 
+OpenBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+end)
+
+ToggleBtn.MouseButton1Click:Connect(function()
+    AimEnabled = not AimEnabled
+    if AimEnabled then
+        ToggleBtn.Text = "Aimbot: ON"
+        ToggleBtn.TextColor3 = Color3.fromRGB(50, 255, 50)
+    else
+        ToggleBtn.Text = "Aimbot: OFF"
+        ToggleBtn.TextColor3 = Color3.fromRGB(255, 50, 50)
+    end
+end)
+
+FOVSlider.MouseButton1Click:Connect(function()
+    FOV = FOV + 50
+    if FOV > 500 then FOV = 100 end
+    FOVSlider.Text = "FOV: " .. FOV
+end)
+
 SmoothSlider.MouseButton1Click:Connect(function()
     Smoothness = Smoothness + 0.1
     if Smoothness > 1.1 then Smoothness = 0.1 end
     Smoothness = math.floor(Smoothness * 10) / 10
-    SmoothSlider.Text = "Smoothness: " .. Smoothness
+    SmoothSlider.Text = "Smooth: " .. Smoothness
 end)
 
 local Camera = workspace.CurrentCamera
@@ -110,7 +130,7 @@ local Camera = workspace.CurrentCamera
 local function GetClosestPlayer()
     local closest = nil
     local shortestDist = FOV
-    local mousePos = UserInputService:GetMouseLocation()
+    local screenCenter = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
 
     for _, player in pairs(Players:GetPlayers()) do
         if player ~= LocalPlayer and player.Character then
@@ -120,7 +140,7 @@ local function GetClosestPlayer()
             if part and humanoid and humanoid.Health > 0 then
                 local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
                 if onScreen then
-                    local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
+                    local dist = (Vector2.new(screenPos.X, screenPos.Y) - screenCenter).Magnitude
                     if dist < shortestDist then
                         local rayParams = RaycastParams.new()
                         rayParams.FilterDescendantsInstances = {LocalPlayer.Character, player.Character}
@@ -143,7 +163,7 @@ local function GetClosestPlayer()
 end
 
 RunService.RenderStepped:Connect(function()
-    if AimEnabled and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+    if AimEnabled then
         local target = GetClosestPlayer()
         if target then
             local currentCFrame = Camera.CFrame
@@ -153,12 +173,4 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- Обработка нажатия на Alt
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed then return end
-    if input.KeyCode == Enum.KeyCode.LeftAlt then
-        MainFrame.Visible = not MainFrame.Visible
-    end
-end)
-
-print("Tornado Hub (Alt) успешно загружен!")
+print("Tornado Hub (Mobile) успешно загружен!")
