@@ -1,15 +1,24 @@
--- === TORNADO HUB Aimbot ===
+-- === TORNADO HUB Aimbot (PlayerGui Version) ===
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+-- Ждем загрузки игрока (на случай, если скрипт запустился слишком рано)
+if not LocalPlayer then return end
+
+-- Создаем интерфейс в PlayerGui, а не в CoreGui
 local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "TornadoHubGUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui") -- Вот здесь изменение
+
 local MainFrame = Instance.new("Frame")
 local Title = Instance.new("TextLabel")
 local ToggleBtn = Instance.new("TextButton")
 local FOVSlider = Instance.new("TextButton")
 local SmoothSlider = Instance.new("TextButton")
 local UICorner = Instance.new("UICorner")
-
-ScreenGui.Parent = game.CoreGui
-ScreenGui.Name = "TornadoHubGUI"
-ScreenGui.ResetOnSpawn = false
 
 MainFrame.Parent = ScreenGui
 MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
@@ -98,10 +107,6 @@ SmoothSlider.MouseButton1Click:Connect(function()
     SmoothSlider.Text = "Smoothness: " .. Smoothness
 end)
 
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local LocalPlayer = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
 
 local function GetClosestPlayer()
@@ -157,4 +162,4 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
     end
 end)
 
-print("Tornado Hub успешно загружен по ссылке!")
+print("Tornado Hub (PlayerGui) успешно загружен!")
