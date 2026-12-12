@@ -1,0 +1,160 @@
+-- === TORNADO HUB Aimbot ===
+local ScreenGui = Instance.new("ScreenGui")
+local MainFrame = Instance.new("Frame")
+local Title = Instance.new("TextLabel")
+local ToggleBtn = Instance.new("TextButton")
+local FOVSlider = Instance.new("TextButton")
+local SmoothSlider = Instance.new("TextButton")
+local UICorner = Instance.new("UICorner")
+
+ScreenGui.Parent = game.CoreGui
+ScreenGui.Name = "TornadoHubGUI"
+ScreenGui.ResetOnSpawn = false
+
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+MainFrame.Position = UDim2.new(0.5, -150, 0.5, -150)
+MainFrame.Size = UDim2.new(0, 300, 0, 250)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Visible = true
+
+UICorner.Parent = MainFrame
+UICorner.CornerRadius = UDim.new(0, 10)
+
+Title.Parent = MainFrame
+Title.BackgroundColor3 = Color3.fromRGB(150, 50, 200)
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.Font = Enum.Font.GothamBold
+Title.Text = "Tornado Hub | Aimbot"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 18
+Title.BorderSizePixel = 0
+local TitleCorner = Instance.new("UICorner", Title)
+TitleCorner.CornerRadius = UDim.new(0, 10)
+
+local AimEnabled = false
+local FOV = 150
+local Smoothness = 0.3
+
+ToggleBtn.Parent = MainFrame
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+ToggleBtn.Position = UDim2.new(0.1, 0, 0.25, 0)
+ToggleBtn.Size = UDim2.new(0.8, 0, 0, 40)
+ToggleBtn.Font = Enum.Font.Gotham
+ToggleBtn.Text = "Aimbot: OFF (ПКМ)"
+ToggleBtn.TextColor3 = Color3.fromRGB(255, 50, 50)
+ToggleBtn.TextSize = 16
+ToggleBtn.BorderSizePixel = 0
+local BtnCorner = Instance.new("UICorner", ToggleBtn)
+BtnCorner.CornerRadius = UDim.new(0, 6)
+
+ToggleBtn.MouseButton1Click:Connect(function()
+    AimEnabled = not AimEnabled
+    if AimEnabled then
+        ToggleBtn.Text = "Aimbot: ON (ПКМ)"
+        ToggleBtn.TextColor3 = Color3.fromRGB(50, 255, 50)
+    else
+        ToggleBtn.Text = "Aimbot: OFF (ПКМ)"
+        ToggleBtn.TextColor3 = Color3.fromRGB(255, 50, 50)
+    end
+end)
+
+FOVSlider.Parent = MainFrame
+FOVSlider.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+FOVSlider.Position = UDim2.new(0.1, 0, 0.5, 0)
+FOVSlider.Size = UDim2.new(0.8, 0, 0, 35)
+FOVSlider.Font = Enum.Font.Gotham
+FOVSlider.Text = "FOV Radius: " .. FOV
+FOVSlider.TextColor3 = Color3.fromRGB(255, 255, 255)
+FOVSlider.TextSize = 14
+FOVSlider.BorderSizePixel = 0
+local FovCorner = Instance.new("UICorner", FOVSlider)
+FovCorner.CornerRadius = UDim.new(0, 6)
+
+FOVSlider.MouseButton1Click:Connect(function()
+    FOV = FOV + 50
+    if FOV > 400 then FOV = 50 end
+    FOVSlider.Text = "FOV Radius: " .. FOV
+end)
+
+SmoothSlider.Parent = MainFrame
+SmoothSlider.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+SmoothSlider.Position = UDim2.new(0.1, 0, 0.7, 0)
+SmoothSlider.Size = UDim2.new(0.8, 0, 0, 35)
+SmoothSlider.Font = Enum.Font.Gotham
+SmoothSlider.Text = "Smoothness: " .. Smoothness
+SmoothSlider.TextColor3 = Color3.fromRGB(255, 255, 255)
+SmoothSlider.TextSize = 14
+SmoothSlider.BorderSizePixel = 0
+local SmoothCorner = Instance.new("UICorner", SmoothSlider)
+SmoothCorner.CornerRadius = UDim.new(0, 6)
+
+SmoothSlider.MouseButton1Click:Connect(function()
+    Smoothness = Smoothness + 0.1
+    if Smoothness > 1.1 then Smoothness = 0.1 end
+    Smoothness = math.floor(Smoothness * 10) / 10
+    SmoothSlider.Text = "Smoothness: " .. Smoothness
+end)
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+local function GetClosestPlayer()
+    local closest = nil
+    local shortestDist = FOV
+    local mousePos = UserInputService:GetMouseLocation()
+
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local part = player.Character:FindFirstChild("Head")
+            local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+            
+            if part and humanoid and humanoid.Health > 0 then
+                local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
+                if onScreen then
+                    local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
+                    if dist < shortestDist then
+                        local rayParams = RaycastParams.new()
+                        rayParams.FilterDescendantsInstances = {LocalPlayer.Character, player.Character}
+                        rayParams.FilterType = Enum.RaycastFilterType.Exclude
+                        
+                        local rayOrigin = Camera.CFrame.Position
+                        local rayDirection = (part.Position - rayOrigin).Unit * (part.Position - rayOrigin).Magnitude
+                        local result = workspace:Raycast(rayOrigin, rayDirection, rayParams)
+                        
+                        if not result then
+                            shortestDist = dist
+                            closest = part
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return closest
+end
+
+RunService.RenderStepped:Connect(function()
+    if AimEnabled and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+        local target = GetClosestPlayer()
+        if target then
+            local currentCFrame = Camera.CFrame
+            local targetCFrame = CFrame.lookAt(currentCFrame.Position, target.Position)
+            Camera.CFrame = currentCFrame:Lerp(targetCFrame, Smoothness)
+        end
+    end
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.RightShift then
+        MainFrame.Visible = not MainFrame.Visible
+    end
+end)
+
+print("Tornado Hub успешно загружен по ссылке!")
