@@ -1,10 +1,9 @@
--- === TORNADO HUB | Fluent UI Edition (Mobile Fixed) ===
+-- === TORNADO HUB | Fluent UI Edition (Tab Profile) ===
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer
 local CoreGui = game:GetService("CoreGui")
-local UserInputService = game:GetService("UserInputService")
 
 local KILLER_TEAM_NAME = "Killer"
 
@@ -58,16 +57,87 @@ local Window = Fluent:CreateWindow({
     Size = UDim2.fromOffset(500, 320),
     Acrylic = false,
     Theme = "Darker",
-    MinimizeKey = Enum.KeyCode.RightShift
+    MinimizeKey = false 
 })
 
--- 4. Вкладка с ESP
+-- 4. Создание вкладок
 local Tabs = {
+    Main = Window:AddTab({ Title = "Main", Icon = "home" }),
     ESP = Window:AddTab({ Title = "ESP", Icon = "eye" })
 }
 
-local Options = Fluent.Options
+-- === 5. ДОБАВЛЕНИЕ ВИЗИТКИ НА ВКЛАДКУ MAIN ===
+Tabs.Main:AddSection("Профиль игрока")
 
+-- Ждем, пока Fluent создаст интерфейс, и добавляем карточку
+task.spawn(function()
+    task.wait(0.5) 
+    
+    -- Ищем контейнер (ScrollingFrame), куда Fluent кидает все элементы
+    local parentContainer = Tabs.Main:FindFirstChild("Content") or Tabs.Main:FindFirstChild("Container") or Tabs.Main:FindFirstChildOfClass("ScrollingFrame") or Tabs.Main
+
+    -- Создаем темную карточку
+    local ProfileCard = Instance.new("Frame")
+    ProfileCard.Name = "ProfileCard"
+    ProfileCard.Parent = parentContainer
+    ProfileCard.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+    ProfileCard.Size = UDim2.new(1, -10, 0, 80)
+    ProfileCard.BorderSizePixel = 0
+    
+    local CardCorner = Instance.new("UICorner", ProfileCard)
+    CardCorner.CornerRadius = UDim.new(0, 8)
+    
+    -- Добавляем UIListLayout, если его нет, чтобы карточка встала ровно
+    local layout = Instance.new("UIListLayout", parentContainer)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Padding = UDim.new(0, 5)
+
+    -- Аватарка
+    local Avatar = Instance.new("ImageLabel")
+    Avatar.Parent = ProfileCard
+    Avatar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    Avatar.Position = UDim2.new(0, 10, 0.5, -30)
+    Avatar.Size = UDim2.new(0, 60, 0, 60)
+    Avatar.Image = "rbxassetid://0"
+    local AvatarCorner = Instance.new("UICorner", Avatar)
+    AvatarCorner.CornerRadius = UDim.new(1, 0)
+
+    -- Никнейм (DisplayName)
+    local NameText = Instance.new("TextLabel")
+    NameText.Parent = ProfileCard
+    NameText.BackgroundTransparency = 1
+    NameText.Position = UDim2.new(0, 80, 0, 15)
+    NameText.Size = UDim2.new(1, -90, 0, 25)
+    NameText.Font = Enum.Font.GothamBold
+    NameText.Text = LocalPlayer.DisplayName
+    NameText.TextColor3 = Color3.fromRGB(255, 255, 255)
+    NameText.TextSize = 18
+    NameText.TextXAlignment = Enum.TextXAlignment.Left
+
+    -- Юзернейм (@name)
+    local UserText = Instance.new("TextLabel")
+    UserText.Parent = ProfileCard
+    UserText.BackgroundTransparency = 1
+    UserText.Position = UDim2.new(0, 80, 0, 40)
+    UserText.Size = UDim2.new(1, -90, 0, 20)
+    UserText.Font = Enum.Font.Gotham
+    UserText.Text = "@" .. LocalPlayer.Name
+    UserText.TextColor3 = Color3.fromRGB(150, 150, 150)
+    UserText.TextSize = 13
+    UserText.TextXAlignment = Enum.TextXAlignment.Left
+
+    -- Подгрузка аватарки
+    task.spawn(function()
+        local success, thumb = pcall(function()
+            return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420)
+        end)
+        if success and thumb then
+            Avatar.Image = thumb
+        end
+    end)
+end)
+
+-- === 6. НАСТРОЙКИ ESP ===
 Tabs.ESP:AddToggle("SurvivorsToggle", {
     Title = "Выжившие (Зеленый)",
     Default = false,
@@ -86,7 +156,7 @@ Tabs.ESP:AddToggle("OutlineToggle", {
     Callback = function(Value) Config.ESP_Outline = Value end
 })
 
--- === 5. КНОПКА ДЛЯ ТЕЛЕФОНА (ЧТОБЫ ОТКРЫВАТЬ/ЗАКРЫВАТЬ) ===
+-- === 7. КНОПКА ДЛЯ ТЕЛЕФОНА (Овальная, серая) ===
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "TornadoMobileUI"
 ScreenGui.ResetOnSpawn = false
@@ -95,19 +165,19 @@ ScreenGui.DisplayOrder = 999
 
 local OpenBtn = Instance.new("TextButton")
 OpenBtn.Parent = ScreenGui
-OpenBtn.BackgroundColor3 = Color3.fromRGB(10, 25, 45)
+OpenBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+OpenBtn.BackgroundTransparency = 0.4 
 OpenBtn.Position = UDim2.new(0, 15, 0, 100)
-OpenBtn.Size = UDim2.new(0, 140, 0, 40)
+OpenBtn.Size = UDim2.new(0, 160, 0, 45)
 OpenBtn.Font = Enum.Font.GothamBold
 OpenBtn.Text = "❄ TORNADO HUB ❄"
-OpenBtn.TextColor3 = Color3.fromRGB(150, 220, 255)
+OpenBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 OpenBtn.TextSize = 14
 OpenBtn.BorderSizePixel = 0
-OpenBtn.Draggable = true -- Кнопку можно двигать пальцем
+OpenBtn.Draggable = true 
 local BtnCorner = Instance.new("UICorner", OpenBtn)
-BtnCorner.CornerRadius = UDim.new(0, 8)
+BtnCorner.CornerRadius = UDim.new(1, 0) 
 
--- Логика открытия/закрытия по нажатию на кнопку
 local isMenuOpen = true
 OpenBtn.MouseButton1Click:Connect(function()
     isMenuOpen = not isMenuOpen
@@ -116,11 +186,20 @@ OpenBtn.MouseButton1Click:Connect(function()
     end
 end)
 
--- === 6. АВТО-ЗАМЕНА ТЕКСТА И ФОН ===
+-- === 8. АВТО-ЗАМЕНА ТЕКСТА И ФОН ===
 task.spawn(function()
     task.wait(1)
     local WindowFrame = Fluent.WindowFrame
     if not WindowFrame then return end
+
+    -- Прячем встроенную кнопку сворачивания Fluent UI
+    for _, obj in pairs(WindowFrame:GetDescendants()) do
+        if obj:IsA("TextButton") or obj:IsA("ImageButton") then
+            if string.find(string.lower(obj.Name), "minimize") or string.find(string.lower(obj.Name), "toggle") then
+                obj.Visible = false
+            end
+        end
+    end
 
     local function ReplaceText()
         for _, obj in pairs(WindowFrame:GetDescendants()) do
@@ -139,6 +218,7 @@ task.spawn(function()
     ReplaceText()
     WindowFrame.DescendantAdded:Connect(function() task.wait(0.1); ReplaceText() end)
 
+    -- Картинка меню
     local LogoImage = ""
     pcall(function() LogoImage = getcustomasset("tornado.png") end)
 
@@ -148,11 +228,12 @@ task.spawn(function()
         ImageBg.BackgroundTransparency = 1
         ImageBg.Size = UDim2.new(1, 0, 1, 0)
         ImageBg.Image = LogoImage
-        ImageBg.ImageTransparency = 0.75 
+        ImageBg.ImageTransparency = 0.8 
         ImageBg.ScaleType = Enum.ScaleType.Crop
         ImageBg.ZIndex = 1
     end
 
+    -- Снег внутри меню
     local SnowLayer = Instance.new("Frame")
     SnowLayer.Parent = WindowFrame
     SnowLayer.BackgroundTransparency = 1
@@ -172,7 +253,6 @@ task.spawn(function()
         
         local snowCorner = Instance.new("UICorner", snow)
         snowCorner.CornerRadius = UDim.new(1, 0)
-        
         snow.Position = UDim2.new(math.random(0, 100) / 100, 0, math.random(-100, 0) / 100, 0)
         
         table.insert(snowflakes, {
@@ -204,7 +284,7 @@ task.spawn(function()
     end)
 end)
 
--- 7. Логика ESP
+-- 9. Логика ESP
 local Highlights = {}
 
 local function IsKiller(player)
@@ -248,9 +328,3 @@ RunService.RenderStepped:Connect(function()
         end
     end
 end)
-
-Fluent:Notify({
-    Title = "TORNADO HUB",
-    Content = "Скрипт успешно загружен!",
-    Duration = 5
-})
