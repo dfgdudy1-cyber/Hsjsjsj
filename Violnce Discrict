@@ -1,4 +1,4 @@
--- === TORNADO HUB | Fluent UI Edition (Final Hide Fix) ===
+-- === TORNADO HUB | Classic Custom UI (100% Working) ===
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer
@@ -6,120 +6,20 @@ local CoreGui = game:GetService("CoreGui")
 
 local KILLER_TEAM_NAME = "Killer"
 
--- 1. Загрузка Fluent UI
-local Fluent = loadstring(game:HttpGet("https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua"))()
-
 local Config = {
     ESP_Survivors = false,
     ESP_Killer = false,
     ESP_Outline = true
 }
 
--- 2. Создание окна
-local Window = Fluent:CreateWindow({
-    Title = "TORNADO HUB",
-    SubTitle = "by Tornado Hub",
-    TabWidth = 160,
-    Size = UDim2.fromOffset(500, 320),
-    Acrylic = false,
-    Theme = "Darker",
-    MinimizeKey = false 
-})
-
--- 3. Вкладки
-local Tabs = {
-    Main = Window:AddTab({ Title = "Main", Icon = "home" }),
-    ESP = Window:AddTab({ Title = "ESP", Icon = "eye" })
-}
-
--- === 4. ВИЗИТКА НА ВКЛАДКЕ MAIN ===
-Tabs.Main:AddSection("Профиль игрока")
-
-task.spawn(function()
-    task.wait(0.5) 
-    local parentContainer = Tabs.Main:FindFirstChild("Content") or Tabs.Main:FindFirstChild("Container") or Tabs.Main:FindFirstChildOfClass("ScrollingFrame") or Tabs.Main
-
-    local ProfileCard = Instance.new("Frame")
-    ProfileCard.Name = "ProfileCard"
-    ProfileCard.Parent = parentContainer
-    ProfileCard.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
-    ProfileCard.Size = UDim2.new(1, -10, 0, 80)
-    ProfileCard.BorderSizePixel = 0
-    
-    local CardCorner = Instance.new("UICorner", ProfileCard)
-    CardCorner.CornerRadius = UDim.new(0, 8)
-    
-    local layout = Instance.new("UIListLayout", parentContainer)
-    layout.SortOrder = Enum.SortOrder.LayoutOrder
-    layout.Padding = UDim.new(0, 5)
-
-    local Avatar = Instance.new("ImageLabel")
-    Avatar.Parent = ProfileCard
-    Avatar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    Avatar.Position = UDim2.new(0, 10, 0.5, -30)
-    Avatar.Size = UDim2.new(0, 60, 0, 60)
-    Avatar.Image = "rbxassetid://0"
-    local AvatarCorner = Instance.new("UICorner", Avatar)
-    AvatarCorner.CornerRadius = UDim.new(1, 0)
-
-    local NameText = Instance.new("TextLabel")
-    NameText.Parent = ProfileCard
-    NameText.BackgroundTransparency = 1
-    NameText.Position = UDim2.new(0, 80, 0, 15)
-    NameText.Size = UDim2.new(1, -90, 0, 25)
-    NameText.Font = Enum.Font.GothamBold
-    NameText.Text = LocalPlayer.DisplayName
-    NameText.TextColor3 = Color3.fromRGB(255, 255, 255)
-    NameText.TextSize = 18
-    NameText.TextXAlignment = Enum.TextXAlignment.Left
-
-    local UserText = Instance.new("TextLabel")
-    UserText.Parent = ProfileCard
-    UserText.BackgroundTransparency = 1
-    UserText.Position = UDim2.new(0, 80, 0, 40)
-    UserText.Size = UDim2.new(1, -90, 0, 20)
-    UserText.Font = Enum.Font.Gotham
-    UserText.Text = "@" .. LocalPlayer.Name
-    UserText.TextColor3 = Color3.fromRGB(150, 150, 150)
-    UserText.TextSize = 13
-    UserText.TextXAlignment = Enum.TextXAlignment.Left
-
-    task.spawn(function()
-        local success, thumb = pcall(function()
-            return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420)
-        end)
-        if success and thumb then
-            Avatar.Image = thumb
-        end
-    end)
-end)
-
--- === 5. НАСТРОЙКИ ESP ===
-Tabs.ESP:AddToggle("SurvivorsToggle", {
-    Title = "Выжившие (Зеленый)",
-    Default = false,
-    Callback = function(Value) Config.ESP_Survivors = Value end
-})
-
-Tabs.ESP:AddToggle("KillerToggle", {
-    Title = "Убийца (Красный)",
-    Default = false,
-    Callback = function(Value) Config.ESP_Killer = Value end
-})
-
-Tabs.ESP:AddToggle("OutlineToggle", {
-    Title = "Обводка",
-    Default = true,
-    Callback = function(Value) Config.ESP_Outline = Value end
-})
-
--- === 6. КНОПКА OPEN (Квадратная) ===
+-- === 1. СОЗДАНИЕ ИНТЕРФЕЙСА ===
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "TornadoMobileUI"
+ScreenGui.Name = "TornadoHubUI"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.Parent = CoreGui
 ScreenGui.DisplayOrder = 999
 
+-- Кнопка OPEN (появляется, когда меню закрыто)
 local OpenBtn = Instance.new("TextButton")
 OpenBtn.Parent = ScreenGui
 OpenBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
@@ -132,141 +32,258 @@ OpenBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 OpenBtn.TextSize = 14
 OpenBtn.BorderSizePixel = 0
 OpenBtn.Draggable = true 
-OpenBtn.Visible = false
+OpenBtn.Visible = false 
 local BtnCorner = Instance.new("UICorner", OpenBtn)
 BtnCorner.CornerRadius = UDim.new(0, 12)
 
--- === 7. ЛОГИКА СКРЫТИЯ (Без удаления) ===
+-- Главное окно
+local MainFrame = Instance.new("Frame")
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+MainFrame.Position = UDim2.new(0.5, -200, 0.5, -150)
+MainFrame.Size = UDim2.new(0, 400, 0, 300)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true 
+MainFrame.Visible = true
+local MainCorner = Instance.new("UICorner", MainFrame)
+MainCorner.CornerRadius = UDim.new(0, 10)
+
+-- Фоновая картинка (снег и логотип)
+local LogoImage = ""
+pcall(function() LogoImage = getcustomasset("tornado.png") end)
+if LogoImage ~= "" then
+    local ImageBg = Instance.new("ImageLabel")
+    ImageBg.Parent = MainFrame
+    ImageBg.BackgroundTransparency = 1
+    ImageBg.Size = UDim2.new(1, 0, 1, 0)
+    ImageBg.Image = LogoImage
+    ImageBg.ImageTransparency = 0.85 
+    ImageBg.ScaleType = Enum.ScaleType.Crop
+    ImageBg.ZIndex = 1
+end
+
+-- Слой со снегом
+local SnowLayer = Instance.new("Frame")
+SnowLayer.Parent = MainFrame
+SnowLayer.BackgroundTransparency = 1
+SnowLayer.Size = UDim2.new(1, 0, 1, 0)
+SnowLayer.ZIndex = 2
+SnowLayer.Active = false
+
+-- Шапка меню (Заголовок и кнопка свернуть)
+local Title = Instance.new("TextLabel")
+Title.Parent = MainFrame
+Title.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+Title.Size = UDim2.new(1, 0, 0, 35)
+Title.Font = Enum.Font.GothamBold
+Title.Text = "TORNADO HUB"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 16
+Title.ZIndex = 3
+
+-- Кнопка "Свернуть" в шапке
+local MinimizeBtn = Instance.new("TextButton")
+MinimizeBtn.Parent = Title
+MinimizeBtn.BackgroundTransparency = 1
+MinimizeBtn.Position = UDim2.new(1, -35, 0, 0)
+MinimizeBtn.Size = UDim2.new(0, 35, 0, 35)
+MinimizeBtn.Font = Enum.Font.GothamBold
+MinimizeBtn.Text = "—"
+MinimizeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+MinimizeBtn.TextSize = 20
+MinimizeBtn.ZIndex = 4
+
+-- Контентная часть (Вкладки)
+local TabBar = Instance.new("Frame")
+TabBar.Parent = MainFrame
+TabBar.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+TabBar.Position = UDim2.new(0, 0, 0, 35)
+TabBar.Size = UDim2.new(0, 100, 1, -35)
+TabBar.BorderSizePixel = 0
+TabBar.ZIndex = 3
+
+local Content = Instance.new("Frame")
+Content.Parent = MainFrame
+Content.BackgroundTransparency = 1
+Content.Position = UDim2.new(0, 100, 0, 35)
+Content.Size = UDim2.new(1, -100, 1, -35)
+Content.ZIndex = 3
+
+-- Вкладки
+local PageMain = Instance.new("Frame")
+PageMain.Parent = Content
+PageMain.Size = UDim2.new(1, 0, 1, 0)
+PageMain.BackgroundTransparency = 1
+PageMain.Visible = true
+
+local PageESP = Instance.new("Frame")
+PageESP.Parent = Content
+PageESP.Size = UDim2.new(1, 0, 1, 0)
+PageESP.BackgroundTransparency = 1
+PageESP.Visible = false
+
+-- Кнопки переключения вкладок
+local BtnTabMain = Instance.new("TextButton")
+BtnTabMain.Parent = TabBar
+BtnTabMain.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+BtnTabMain.Position = UDim2.new(0, 5, 0, 10)
+BtnTabMain.Size = UDim2.new(0, 90, 0, 35)
+BtnTabMain.Font = Enum.Font.GothamBold
+BtnTabMain.Text = "Main"
+BtnTabMain.TextColor3 = Color3.fromRGB(200, 200, 200)
+BtnTabMain.ZIndex = 4
+local TabCorner1 = Instance.new("UICorner", BtnTabMain)
+TabCorner1.CornerRadius = UDim.new(0, 6)
+
+local BtnTabESP = Instance.new("TextButton")
+BtnTabESP.Parent = TabBar
+BtnTabESP.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+BtnTabESP.Position = UDim2.new(0, 5, 0, 55)
+BtnTabESP.Size = UDim2.new(0, 90, 0, 35)
+BtnTabESP.Font = Enum.Font.GothamBold
+BtnTabESP.Text = "ESP"
+BtnTabESP.TextColor3 = Color3.fromRGB(200, 200, 200)
+BtnTabESP.ZIndex = 4
+local TabCorner2 = Instance.new("UICorner", BtnTabESP)
+TabCorner2.CornerRadius = UDim.new(0, 6)
+
+-- === 2. ВКЛАДКА MAIN (Профиль) ===
+local ProfileCard = Instance.new("Frame")
+ProfileCard.Parent = PageMain
+ProfileCard.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+ProfileCard.Position = UDim2.new(0.05, 0, 0.05, 0)
+ProfileCard.Size = UDim2.new(0.9, 0, 0, 80)
+ProfileCard.BorderSizePixel = 0
+ProfileCard.ZIndex = 3
+local CardCorner = Instance.new("UICorner", ProfileCard)
+CardCorner.CornerRadius = UDim.new(0, 8)
+
+local Avatar = Instance.new("ImageLabel")
+Avatar.Parent = ProfileCard
+Avatar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+Avatar.Position = UDim2.new(0, 10, 0.5, -30)
+Avatar.Size = UDim2.new(0, 60, 0, 60)
+Avatar.Image = "rbxassetid://0"
+Avatar.ZIndex = 4
+local AvatarCorner = Instance.new("UICorner", Avatar)
+AvatarCorner.CornerRadius = UDim.new(1, 0)
+
+local NameText = Instance.new("TextLabel")
+NameText.Parent = ProfileCard
+NameText.BackgroundTransparency = 1
+NameText.Position = UDim2.new(0, 80, 0, 15)
+NameText.Size = UDim2.new(1, -90, 0, 25)
+NameText.Font = Enum.Font.GothamBold
+NameText.Text = LocalPlayer.DisplayName
+NameText.TextColor3 = Color3.fromRGB(255, 255, 255)
+NameText.TextSize = 18
+NameText.TextXAlignment = Enum.TextXAlignment.Left
+NameText.ZIndex = 4
+
+local UserText = Instance.new("TextLabel")
+UserText.Parent = ProfileCard
+UserText.BackgroundTransparency = 1
+UserText.Position = UDim2.new(0, 80, 0, 40)
+UserText.Size = UDim2.new(1, -90, 0, 20)
+UserText.Font = Enum.Font.Gotham
+UserText.Text = "@" .. LocalPlayer.Name
+UserText.TextColor3 = Color3.fromRGB(150, 150, 150)
+UserText.TextSize = 13
+UserText.TextXAlignment = Enum.TextXAlignment.Left
+UserText.ZIndex = 4
+
 task.spawn(function()
-    local fluentWindow = CoreGui:WaitForChild("Fluent", 10)
-    if not fluentWindow then return end
-    
-    local mainFrame = fluentWindow:FindFirstChild("Main") or fluentWindow:FindFirstChildOfClass("Frame")
-    if not mainFrame then return end
-
-    -- Перехватываем стандартный крестик: теперь он не удаляет меню, а просто прячет
-    for _, obj in pairs(mainFrame:GetDescendants()) do
-        if obj:IsA("TextButton") or obj:IsA("ImageButton") then
-            if string.find(string.lower(obj.Name), "close") or string.find(string.lower(obj.Name), "destroy") or string.find(string.lower(obj.Name), "minimize") then
-                obj.MouseButton1Click:Connect(function()
-                    mainFrame.Visible = false
-                    OpenBtn.Visible = true
-                end)
-            end
-        end
-    end
-
-    -- Наша кнопка открывает меню
-    OpenBtn.MouseButton1Click:Connect(function()
-        mainFrame.Visible = true
-        OpenBtn.Visible = false
+    local success, thumb = pcall(function()
+        return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420)
     end)
-
-    -- Следим за видимостью меню (если скрылось через код — показываем кнопку)
-    mainFrame:GetPropertyChangedSignal("Visible"):Connect(function()
-        if not mainFrame.Visible then
-            OpenBtn.Visible = true
-        else
-            OpenBtn.Visible = false
-        end
-    end)
+    if success and thumb then Avatar.Image = thumb end
 end)
 
--- === 8. АВТО-ЗАМЕНА ТЕКСТА И ФОН ===
-task.spawn(function()
-    task.wait(1)
-    local fluentWindow = CoreGui:FindFirstChild("Fluent")
-    if not fluentWindow then return end
+-- === 3. ВКЛАДКА ESP ===
+local function CreateToggle(parent, text, yPos, callback)
+    local btn = Instance.new("TextButton")
+    btn.Parent = parent
+    btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+    btn.Position = UDim2.new(0.05, 0, yPos, 0)
+    btn.Size = UDim2.new(0.9, 0, 0, 40)
+    btn.Font = Enum.Font.Gotham
+    btn.Text = text .. ": OFF"
+    btn.TextColor3 = Color3.fromRGB(255, 100, 100)
+    btn.ZIndex = 3
+    local c = Instance.new("UICorner", btn)
+    c.CornerRadius = UDim.new(0, 6)
     
-    local WindowFrame = fluentWindow:FindFirstChild("Main") or fluentWindow:FindFirstChildOfClass("Frame")
-    if not WindowFrame then return end
-
-    local function ReplaceText()
-        for _, obj in pairs(WindowFrame:GetDescendants()) do
-            pcall(function()
-                if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
-                    if string.find(obj.Text, "Fluent") then
-                        obj.Text = string.gsub(obj.Text, "Fluent", "Tornado Hub")
-                    elseif string.find(obj.Text, "dawid") then
-                        obj.Text = string.gsub(obj.Text, "dawid", "Tornado")
-                    end
-                end
-            end)
-        end
-    end
-    
-    ReplaceText()
-    WindowFrame.DescendantAdded:Connect(function() task.wait(0.1); ReplaceText() end)
-
-    -- Картинка меню
-    local LogoImage = ""
-    pcall(function() LogoImage = getcustomasset("tornado.png") end)
-
-    if LogoImage ~= "" then
-        local ImageBg = Instance.new("ImageLabel")
-        ImageBg.Parent = WindowFrame
-        ImageBg.BackgroundTransparency = 1
-        ImageBg.Size = UDim2.new(1, 0, 1, 0)
-        ImageBg.Image = LogoImage
-        ImageBg.ImageTransparency = 0.85 
-        ImageBg.ScaleType = Enum.ScaleType.Crop
-        ImageBg.ZIndex = 1
-    end
-
-    -- Снег внутри меню
-    local SnowLayer = Instance.new("Frame")
-    SnowLayer.Parent = WindowFrame
-    SnowLayer.BackgroundTransparency = 1
-    SnowLayer.Size = UDim2.new(1, 0, 1, 0)
-    SnowLayer.ZIndex = 2
-    SnowLayer.Active = false
-
-    local snowflakes = {}
-    for i = 1, 45 do
-        local snow = Instance.new("Frame")
-        snow.Parent = SnowLayer
-        snow.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        snow.BackgroundTransparency = math.random(40, 80) / 100
-        snow.Size = UDim2.new(0, math.random(2, 4), 0, math.random(2, 4))
-        snow.BorderSizePixel = 0
-        snow.ZIndex = 2
-        
-        local snowCorner = Instance.new("UICorner", snow)
-        snowCorner.CornerRadius = UDim.new(1, 0)
-        snow.Position = UDim2.new(math.random(0, 100) / 100, 0, math.random(-100, 0) / 100, 0)
-        
-        table.insert(snowflakes, {
-            Frame = snow,
-            Speed = math.random(1, 3) / 350,
-            Drift = math.random(-10, 10) / 1000
-        })
-    end
-
-    for _, obj in pairs(WindowFrame:GetDescendants()) do
-        if (obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("Frame") or obj:IsA("ScrollingFrame") or obj:IsA("ImageButton")) 
-        and obj ~= SnowLayer and not obj:IsDescendantOf(SnowLayer) and obj.ZIndex < 3 then
-            obj.ZIndex = 3
-        end
-    end
-
-    RunService.RenderStepped:Connect(function()
-        if not WindowFrame.Visible then return end 
-        for _, drop in pairs(snowflakes) do
-            local pos = drop.Frame.Position
-            local newY = pos.Y.Scale + drop.Speed
-            local newX = pos.X.Scale + drop.Drift
-            
-            if newY > 1 then newY = -0.1; newX = math.random(0, 100) / 100 end
-            if newX < 0 or newX > 1 then drop.Drift = -drop.Drift; newX = math.clamp(newX, 0, 1) end
-            
-            drop.Frame.Position = UDim2.new(newX, 0, newY, 0)
-        end
+    local state = false
+    btn.MouseButton1Click:Connect(function()
+        state = not state
+        btn.Text = text .. (state and ": ON" or ": OFF")
+        btn.TextColor3 = state and Color3.fromRGB(100, 255, 100) or Color3.fromRGB(255, 100, 100)
+        callback(state)
     end)
+end
+
+CreateToggle(PageESP, "Выжившие (Зеленый)", 0.05, function(v) Config.ESP_Survivors = v end)
+CreateToggle(PageESP, "Убийца (Красный)", 0.25, function(v) Config.ESP_Killer = v end)
+CreateToggle(PageESP, "Обводка", 0.45, function(v) Config.ESP_Outline = v end)
+
+-- === 4. ЛОГИКА КНОПОК ===
+BtnTabMain.MouseButton1Click:Connect(function()
+    PageMain.Visible = true; PageESP.Visible = false
+end)
+BtnTabESP.MouseButton1Click:Connect(function()
+    PageMain.Visible = false; PageESP.Visible = true
 end)
 
--- 9. Логика ESP
+-- Свернуть меню
+MinimizeBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = false
+    OpenBtn.Visible = true
+end)
+
+-- Открыть меню
+OpenBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = true
+    OpenBtn.Visible = false
+end)
+
+-- === 5. АНИМАЦИЯ СНЕГА ===
+local snowflakes = {}
+for i = 1, 40 do
+    local snow = Instance.new("Frame")
+    snow.Parent = SnowLayer
+    snow.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    snow.BackgroundTransparency = math.random(40, 80) / 100
+    snow.Size = UDim2.new(0, math.random(2, 4), 0, math.random(2, 4))
+    snow.BorderSizePixel = 0
+    snow.ZIndex = 2
+    local snowCorner = Instance.new("UICorner", snow)
+    snowCorner.CornerRadius = UDim.new(1, 0)
+    snow.Position = UDim2.new(math.random(0, 100) / 100, 0, math.random(-100, 0) / 100, 0)
+    
+    table.insert(snowflakes, {
+        Frame = snow,
+        Speed = math.random(1, 3) / 350,
+        Drift = math.random(-10, 10) / 1000
+    })
+end
+
+RunService.RenderStepped:Connect(function()
+    if not MainFrame.Visible then return end 
+    for _, drop in pairs(snowflakes) do
+        local pos = drop.Frame.Position
+        local newY = pos.Y.Scale + drop.Speed
+        local newX = pos.X.Scale + drop.Drift
+        
+        if newY > 1 then newY = -0.1; newX = math.random(0, 100) / 100 end
+        if newX < 0 or newX > 1 then drop.Drift = -drop.Drift; newX = math.clamp(newX, 0, 1) end
+        
+        drop.Frame.Position = UDim2.new(newX, 0, newY, 0)
+    end
+end)
+
+-- 6. Логика ESP
 local Highlights = {}
-
 local function IsKiller(player)
     if player.Team and string.find(string.lower(player.Team.Name), string.lower(KILLER_TEAM_NAME)) then return true end
     if player.Character and player.Character:FindFirstChildOfClass("Tool") then return true end
