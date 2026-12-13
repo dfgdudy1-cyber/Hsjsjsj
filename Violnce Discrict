@@ -1,4 +1,4 @@
--- === TORNADO HUB | Fluent UI Edition (Fixed Button Visibility) ===
+-- === TORNADO HUB | Fluent UI Edition (Final Fix) ===
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer
@@ -113,7 +113,7 @@ Tabs.ESP:AddToggle("OutlineToggle", {
     Callback = function(Value) Config.ESP_Outline = Value end
 })
 
--- === 6. КНОПКА ДЛЯ ТЕЛЕФОНА (Изначально СКРЫТА) ===
+-- === 6. КНОПКА OPEN (Квадратная с закруглениями) ===
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "TornadoMobileUI"
 ScreenGui.ResetOnSpawn = false
@@ -124,19 +124,19 @@ local OpenBtn = Instance.new("TextButton")
 OpenBtn.Parent = ScreenGui
 OpenBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
 OpenBtn.BackgroundTransparency = 0.4 
-OpenBtn.Position = UDim2.new(0, 15, 0, 100)
-OpenBtn.Size = UDim2.new(0, 160, 0, 45)
+OpenBtn.Position = UDim2.new(0, 20, 0, 100)
+OpenBtn.Size = UDim2.new(0, 60, 0, 60) -- Квадратная 60х60
 OpenBtn.Font = Enum.Font.GothamBold
-OpenBtn.Text = "❄ TORNADO HUB ❄"
+OpenBtn.Text = "❄\nHUB" -- Текст в две строки, чтобы влезло в квадрат
 OpenBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 OpenBtn.TextSize = 14
 OpenBtn.BorderSizePixel = 0
 OpenBtn.Draggable = true 
-OpenBtn.Visible = false -- <--- СКРЫТА ПРИ СТАРТЕ
+OpenBtn.Visible = false -- Скрыта при старте
 local BtnCorner = Instance.new("UICorner", OpenBtn)
-BtnCorner.CornerRadius = UDim.new(1, 0) 
+BtnCorner.CornerRadius = UDim.new(0, 12) -- Закругленные углы (12 пикселей)
 
--- === 7. СВЯЗКА КНОПКИ И МЕНЮ ===
+-- === 7. УМНАЯ СВЯЗКА КНОПКИ И МЕНЮ ===
 task.spawn(function()
     local fluentWindow = CoreGui:WaitForChild("Fluent", 10)
     if not fluentWindow then return end
@@ -144,19 +144,28 @@ task.spawn(function()
     local mainFrame = fluentWindow:FindFirstChild("Main") or fluentWindow:FindFirstChildOfClass("Frame")
     if not mainFrame then return end
 
-    -- Отслеживаем, когда меню сворачивается/разворачивается
-    mainFrame:GetPropertyChangedSignal("Visible"):Connect(function()
-        if mainFrame.Visible then
-            OpenBtn.Visible = false
-        else
-            OpenBtn.Visible = true
+    -- 1. Ищем встроенный крестик (закрытие) и УДАЛЯЕМ его, чтобы меню нельзя было убить
+    for _, obj in pairs(mainFrame:GetDescendants()) do
+        if obj:IsA("TextButton") or obj:IsA("ImageButton") then
+            if string.find(string.lower(obj.Name), "close") or string.find(string.lower(obj.Name), "destroy") then
+                obj:Destroy()
+            end
         end
+    end
+
+    -- 2. Связываем нашу кнопку с видимостью меню
+    OpenBtn.MouseButton1Click:Connect(function()
+        mainFrame.Visible = true -- Открываем меню
+        OpenBtn.Visible = false  -- Прячем кнопку
     end)
 
-    -- Кнопка открывает меню и прячется
-    OpenBtn.MouseButton1Click:Connect(function()
-        mainFrame.Visible = true
-        OpenBtn.Visible = false
+    -- 3. Если меню закрылось (например, через код), показываем кнопку
+    mainFrame:GetPropertyChangedSignal("Visible"):Connect(function()
+        if not mainFrame.Visible then
+            OpenBtn.Visible = true
+        else
+            OpenBtn.Visible = false
+        end
     end)
 end)
 
@@ -186,6 +195,7 @@ task.spawn(function()
     ReplaceText()
     WindowFrame.DescendantAdded:Connect(function() task.wait(0.1); ReplaceText() end)
 
+    -- Картинка меню
     local LogoImage = ""
     pcall(function() LogoImage = getcustomasset("tornado.png") end)
 
@@ -200,6 +210,7 @@ task.spawn(function()
         ImageBg.ZIndex = 1
     end
 
+    -- Снег внутри меню
     local SnowLayer = Instance.new("Frame")
     SnowLayer.Parent = WindowFrame
     SnowLayer.BackgroundTransparency = 1
