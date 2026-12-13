@@ -1,5 +1,4 @@
--- === TORNADO HUB | Fluent UI Edition (Tab Profile) ===
-local TweenService = game:GetService("TweenService")
+-- === TORNADO HUB | Fluent UI Edition (Fixed Button Visibility) ===
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer
@@ -7,40 +6,7 @@ local CoreGui = game:GetService("CoreGui")
 
 local KILLER_TEAM_NAME = "Killer"
 
--- 1. Красивая заставка
-local function ShowSplash()
-    local splashGui = Instance.new("ScreenGui")
-    splashGui.Name = "TornadoSplash"
-    splashGui.ResetOnSpawn = false
-    splashGui.DisplayOrder = 9999
-    splashGui.Parent = CoreGui
-
-    local bg = Instance.new("Frame")
-    bg.Parent = splashGui
-    bg.BackgroundColor3 = Color3.fromRGB(5, 10, 20)
-    bg.Size = UDim2.new(1, 0, 1, 0)
-
-    local text = Instance.new("TextLabel")
-    text.Parent = bg
-    text.BackgroundTransparency = 1
-    text.Size = UDim2.new(1, 0, 1, 0)
-    text.Font = Enum.Font.GothamBlack
-    text.Text = "❄ TORNADO HUB LOADED ❄"
-    text.TextColor3 = Color3.fromRGB(100, 200, 255)
-    text.TextSize = 40
-    text.TextTransparency = 1
-
-    TweenService:Create(text, TweenInfo.new(1), {TextTransparency = 0}):Play()
-    task.wait(2.5)
-    
-    TweenService:Create(text, TweenInfo.new(1), {TextTransparency = 1}):Play()
-    TweenService:Create(bg, TweenInfo.new(1), {BackgroundTransparency = 1}):Play()
-    task.wait(1)
-    splashGui:Destroy()
-end
-task.spawn(ShowSplash)
-
--- 2. Загрузка Fluent UI
+-- 1. Загрузка Fluent UI
 local Fluent = loadstring(game:HttpGet("https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua"))()
 
 local Config = {
@@ -49,7 +15,7 @@ local Config = {
     ESP_Outline = true
 }
 
--- 3. Создание окна
+-- 2. Создание окна
 local Window = Fluent:CreateWindow({
     Title = "TORNADO HUB",
     SubTitle = "by Tornado Hub",
@@ -60,23 +26,19 @@ local Window = Fluent:CreateWindow({
     MinimizeKey = false 
 })
 
--- 4. Создание вкладок
+-- 3. Вкладки
 local Tabs = {
     Main = Window:AddTab({ Title = "Main", Icon = "home" }),
     ESP = Window:AddTab({ Title = "ESP", Icon = "eye" })
 }
 
--- === 5. ДОБАВЛЕНИЕ ВИЗИТКИ НА ВКЛАДКУ MAIN ===
+-- === 4. ВИЗИТКА НА ВКЛАДКЕ MAIN ===
 Tabs.Main:AddSection("Профиль игрока")
 
--- Ждем, пока Fluent создаст интерфейс, и добавляем карточку
 task.spawn(function()
     task.wait(0.5) 
-    
-    -- Ищем контейнер (ScrollingFrame), куда Fluent кидает все элементы
     local parentContainer = Tabs.Main:FindFirstChild("Content") or Tabs.Main:FindFirstChild("Container") or Tabs.Main:FindFirstChildOfClass("ScrollingFrame") or Tabs.Main
 
-    -- Создаем темную карточку
     local ProfileCard = Instance.new("Frame")
     ProfileCard.Name = "ProfileCard"
     ProfileCard.Parent = parentContainer
@@ -87,12 +49,10 @@ task.spawn(function()
     local CardCorner = Instance.new("UICorner", ProfileCard)
     CardCorner.CornerRadius = UDim.new(0, 8)
     
-    -- Добавляем UIListLayout, если его нет, чтобы карточка встала ровно
     local layout = Instance.new("UIListLayout", parentContainer)
     layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Padding = UDim.new(0, 5)
 
-    -- Аватарка
     local Avatar = Instance.new("ImageLabel")
     Avatar.Parent = ProfileCard
     Avatar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
@@ -102,7 +62,6 @@ task.spawn(function()
     local AvatarCorner = Instance.new("UICorner", Avatar)
     AvatarCorner.CornerRadius = UDim.new(1, 0)
 
-    -- Никнейм (DisplayName)
     local NameText = Instance.new("TextLabel")
     NameText.Parent = ProfileCard
     NameText.BackgroundTransparency = 1
@@ -114,7 +73,6 @@ task.spawn(function()
     NameText.TextSize = 18
     NameText.TextXAlignment = Enum.TextXAlignment.Left
 
-    -- Юзернейм (@name)
     local UserText = Instance.new("TextLabel")
     UserText.Parent = ProfileCard
     UserText.BackgroundTransparency = 1
@@ -126,7 +84,6 @@ task.spawn(function()
     UserText.TextSize = 13
     UserText.TextXAlignment = Enum.TextXAlignment.Left
 
-    -- Подгрузка аватарки
     task.spawn(function()
         local success, thumb = pcall(function()
             return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420)
@@ -137,7 +94,7 @@ task.spawn(function()
     end)
 end)
 
--- === 6. НАСТРОЙКИ ESP ===
+-- === 5. НАСТРОЙКИ ESP ===
 Tabs.ESP:AddToggle("SurvivorsToggle", {
     Title = "Выжившие (Зеленый)",
     Default = false,
@@ -156,7 +113,7 @@ Tabs.ESP:AddToggle("OutlineToggle", {
     Callback = function(Value) Config.ESP_Outline = Value end
 })
 
--- === 7. КНОПКА ДЛЯ ТЕЛЕФОНА (Овальная, серая) ===
+-- === 6. КНОПКА ДЛЯ ТЕЛЕФОНА (Изначально СКРЫТА) ===
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "TornadoMobileUI"
 ScreenGui.ResetOnSpawn = false
@@ -175,31 +132,42 @@ OpenBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 OpenBtn.TextSize = 14
 OpenBtn.BorderSizePixel = 0
 OpenBtn.Draggable = true 
+OpenBtn.Visible = false -- <--- СКРЫТА ПРИ СТАРТЕ
 local BtnCorner = Instance.new("UICorner", OpenBtn)
 BtnCorner.CornerRadius = UDim.new(1, 0) 
 
-local isMenuOpen = true
-OpenBtn.MouseButton1Click:Connect(function()
-    isMenuOpen = not isMenuOpen
-    if Fluent.WindowFrame then
-        Fluent.WindowFrame.Visible = isMenuOpen
-    end
+-- === 7. СВЯЗКА КНОПКИ И МЕНЮ ===
+task.spawn(function()
+    local fluentWindow = CoreGui:WaitForChild("Fluent", 10)
+    if not fluentWindow then return end
+    
+    local mainFrame = fluentWindow:FindFirstChild("Main") or fluentWindow:FindFirstChildOfClass("Frame")
+    if not mainFrame then return end
+
+    -- Отслеживаем, когда меню сворачивается/разворачивается
+    mainFrame:GetPropertyChangedSignal("Visible"):Connect(function()
+        if mainFrame.Visible then
+            OpenBtn.Visible = false
+        else
+            OpenBtn.Visible = true
+        end
+    end)
+
+    -- Кнопка открывает меню и прячется
+    OpenBtn.MouseButton1Click:Connect(function()
+        mainFrame.Visible = true
+        OpenBtn.Visible = false
+    end)
 end)
 
 -- === 8. АВТО-ЗАМЕНА ТЕКСТА И ФОН ===
 task.spawn(function()
     task.wait(1)
-    local WindowFrame = Fluent.WindowFrame
+    local fluentWindow = CoreGui:FindFirstChild("Fluent")
+    if not fluentWindow then return end
+    
+    local WindowFrame = fluentWindow:FindFirstChild("Main") or fluentWindow:FindFirstChildOfClass("Frame")
     if not WindowFrame then return end
-
-    -- Прячем встроенную кнопку сворачивания Fluent UI
-    for _, obj in pairs(WindowFrame:GetDescendants()) do
-        if obj:IsA("TextButton") or obj:IsA("ImageButton") then
-            if string.find(string.lower(obj.Name), "minimize") or string.find(string.lower(obj.Name), "toggle") then
-                obj.Visible = false
-            end
-        end
-    end
 
     local function ReplaceText()
         for _, obj in pairs(WindowFrame:GetDescendants()) do
@@ -218,7 +186,6 @@ task.spawn(function()
     ReplaceText()
     WindowFrame.DescendantAdded:Connect(function() task.wait(0.1); ReplaceText() end)
 
-    -- Картинка меню
     local LogoImage = ""
     pcall(function() LogoImage = getcustomasset("tornado.png") end)
 
@@ -228,12 +195,11 @@ task.spawn(function()
         ImageBg.BackgroundTransparency = 1
         ImageBg.Size = UDim2.new(1, 0, 1, 0)
         ImageBg.Image = LogoImage
-        ImageBg.ImageTransparency = 0.8 
+        ImageBg.ImageTransparency = 0.85 
         ImageBg.ScaleType = Enum.ScaleType.Crop
         ImageBg.ZIndex = 1
     end
 
-    -- Снег внутри меню
     local SnowLayer = Instance.new("Frame")
     SnowLayer.Parent = WindowFrame
     SnowLayer.BackgroundTransparency = 1
