@@ -1,4 +1,4 @@
--- === TORNADO HUB | Fluent UI Edition (Final Fix) ===
+-- === TORNADO HUB | Fluent UI Edition (Final Hide Fix) ===
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer
@@ -113,7 +113,7 @@ Tabs.ESP:AddToggle("OutlineToggle", {
     Callback = function(Value) Config.ESP_Outline = Value end
 })
 
--- === 6. КНОПКА OPEN (Квадратная с закруглениями) ===
+-- === 6. КНОПКА OPEN (Квадратная) ===
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "TornadoMobileUI"
 ScreenGui.ResetOnSpawn = false
@@ -125,18 +125,18 @@ OpenBtn.Parent = ScreenGui
 OpenBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
 OpenBtn.BackgroundTransparency = 0.4 
 OpenBtn.Position = UDim2.new(0, 20, 0, 100)
-OpenBtn.Size = UDim2.new(0, 60, 0, 60) -- Квадратная 60х60
+OpenBtn.Size = UDim2.new(0, 60, 0, 60)
 OpenBtn.Font = Enum.Font.GothamBold
-OpenBtn.Text = "❄\nHUB" -- Текст в две строки, чтобы влезло в квадрат
+OpenBtn.Text = "❄\nHUB"
 OpenBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 OpenBtn.TextSize = 14
 OpenBtn.BorderSizePixel = 0
 OpenBtn.Draggable = true 
-OpenBtn.Visible = false -- Скрыта при старте
+OpenBtn.Visible = false
 local BtnCorner = Instance.new("UICorner", OpenBtn)
-BtnCorner.CornerRadius = UDim.new(0, 12) -- Закругленные углы (12 пикселей)
+BtnCorner.CornerRadius = UDim.new(0, 12)
 
--- === 7. УМНАЯ СВЯЗКА КНОПКИ И МЕНЮ ===
+-- === 7. ЛОГИКА СКРЫТИЯ (Без удаления) ===
 task.spawn(function()
     local fluentWindow = CoreGui:WaitForChild("Fluent", 10)
     if not fluentWindow then return end
@@ -144,22 +144,25 @@ task.spawn(function()
     local mainFrame = fluentWindow:FindFirstChild("Main") or fluentWindow:FindFirstChildOfClass("Frame")
     if not mainFrame then return end
 
-    -- 1. Ищем встроенный крестик (закрытие) и УДАЛЯЕМ его, чтобы меню нельзя было убить
+    -- Перехватываем стандартный крестик: теперь он не удаляет меню, а просто прячет
     for _, obj in pairs(mainFrame:GetDescendants()) do
         if obj:IsA("TextButton") or obj:IsA("ImageButton") then
-            if string.find(string.lower(obj.Name), "close") or string.find(string.lower(obj.Name), "destroy") then
-                obj:Destroy()
+            if string.find(string.lower(obj.Name), "close") or string.find(string.lower(obj.Name), "destroy") or string.find(string.lower(obj.Name), "minimize") then
+                obj.MouseButton1Click:Connect(function()
+                    mainFrame.Visible = false
+                    OpenBtn.Visible = true
+                end)
             end
         end
     end
 
-    -- 2. Связываем нашу кнопку с видимостью меню
+    -- Наша кнопка открывает меню
     OpenBtn.MouseButton1Click:Connect(function()
-        mainFrame.Visible = true -- Открываем меню
-        OpenBtn.Visible = false  -- Прячем кнопку
+        mainFrame.Visible = true
+        OpenBtn.Visible = false
     end)
 
-    -- 3. Если меню закрылось (например, через код), показываем кнопку
+    -- Следим за видимостью меню (если скрылось через код — показываем кнопку)
     mainFrame:GetPropertyChangedSignal("Visible"):Connect(function()
         if not mainFrame.Visible then
             OpenBtn.Visible = true
