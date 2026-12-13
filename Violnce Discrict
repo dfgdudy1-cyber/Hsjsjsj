@@ -7,7 +7,7 @@ local CoreGui = game:GetService("CoreGui")
 
 local KILLER_TEAM_NAME = "Killer"
 
--- === 1. ЗАСТАВКА (SPLASH SCREEN) ===
+-- === 1. ЗАСТАВКА ===
 local function ShowSplash()
     local splashGui = Instance.new("ScreenGui")
     splashGui.Name = "TornadoSplash"
@@ -30,20 +30,14 @@ local function ShowSplash()
     text.TextSize = 40
     text.TextTransparency = 1
 
-    local fadeIn = TweenService:Create(text, TweenInfo.new(1), {TextTransparency = 0})
-    fadeIn:Play()
-
+    TweenService:Create(text, TweenInfo.new(1), {TextTransparency = 0}):Play()
     task.wait(2.5)
-
-    local fadeOut = TweenService:Create(text, TweenInfo.new(1), {TextTransparency = 1})
-    local bgFade = TweenService:Create(bg, TweenInfo.new(1), {BackgroundTransparency = 1})
-    fadeOut:Play()
-    bgFade:Play()
-
+    
+    TweenService:Create(text, TweenInfo.new(1), {TextTransparency = 1}):Play()
+    TweenService:Create(bg, TweenInfo.new(1), {BackgroundTransparency = 1}):Play()
     task.wait(1)
     splashGui:Destroy()
 end
-
 task.spawn(ShowSplash)
 
 -- === 2. СОЗДАНИЕ ОКНА RAYFIELD ===
@@ -91,7 +85,7 @@ ESPTab:CreateToggle({
     Callback = function(Value) Config.ESP_Outline = Value end,
 })
 
--- === 3. МАСКИРОВКА RAYFIELD И ДОБАВЛЕНИЕ ФОНА ===
+-- === 3. МАСКИРОВКА RAYFIELD И ФОН ===
 task.spawn(function()
     local RayfieldGui = CoreGui:WaitForChild("Rayfield", 15)
     if not RayfieldGui then return end
@@ -99,66 +93,77 @@ task.spawn(function()
     local MainFrame = RayfieldGui:WaitForChild("Main", 5)
     if not MainFrame then return end
 
-    -- Функция замены текста
-    local function ReplaceText()
-        for _, obj in pairs(RayfieldGui:GetDescendants()) do
+    -- Функция глобального поиска и замены текста (включая кнопку "Show Rayfield")
+    local function ReplaceTextGlobally(parent)
+        for _, obj in pairs(parent:GetDescendants()) do
             pcall(function()
                 if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
-                    if obj.Text == "Rayfield" then
-                        obj.Text = "Tornado Hub"
-                    elseif string.find(obj.Text, "Rayfield") then
+                    if string.find(obj.Text, "Rayfield") then
                         obj.Text = string.gsub(obj.Text, "Rayfield", "Tornado Hub")
                     end
                 end
             end)
         end
     end
-    
-    -- Заменяем текст сразу
-    ReplaceText()
-    
-    -- Следим за новыми элементами (например, уведомлениями), чтобы тоже менять текст
-    RayfieldGui.DescendantAdded:Connect(function(obj)
+
+    -- Запускаем замену для CoreGui (там висит кнопка) и PlayerGui
+    ReplaceTextGlobally(CoreGui)
+    ReplaceTextGlobally(LocalPlayer:WaitForChild("PlayerGui"))
+
+    -- Слушаем появление новых элементов (например, уведомлений)
+    CoreGui.DescendantAdded:Connect(function(obj)
         task.wait(0.1)
         pcall(function()
             if obj:IsA("TextLabel") or obj:IsA("TextButton") then
-                if obj.Text == "Rayfield" then
-                    obj.Text = "Tornado Hub"
-                elseif string.find(obj.Text, "Rayfield") then
+                if string.find(obj.Text, "Rayfield") then
                     obj.Text = string.gsub(obj.Text, "Rayfield", "Tornado Hub")
                 end
             end
         end)
     end)
 
+    -- Делаем стандартный фон Rayfield прозрачным
+    local RayfieldBg = MainFrame:FindFirstChild("Background")
+    if RayfieldBg and RayfieldBg:IsA("Frame") then
+        RayfieldBg.BackgroundTransparency = 0.5
+    else
+        MainFrame.BackgroundTransparency = 0.5
+    end
+
     -- Загружаем картинку
     local LogoImage = ""
-    pcall(function()
-        LogoImage = getcustomasset("tornado.png") 
-    end)
+    pcall(function() LogoImage = getcustomasset("tornado.png") end)
 
-    -- Добавляем картинку на фон окна
+    -- Вставляем картинку
     if LogoImage ~= "" then
         local ImageBg = Instance.new("ImageLabel")
         ImageBg.Parent = MainFrame
         ImageBg.BackgroundTransparency = 1
         ImageBg.Size = UDim2.new(1, 0, 1, 0)
-        ImageBg.Position = UDim2.new(0, 0, 0, 0)
         ImageBg.Image = LogoImage
-        ImageBg.ImageTransparency = 0.85 
+        ImageBg.ImageTransparency = 0.7
         ImageBg.ScaleType = Enum.ScaleType.Crop
         ImageBg.ZIndex = 1 
     end
 
-    -- Добавляем снег внутрь окна
+    -- Вставляем слой для снега
     local SnowLayer = Instance.new("Frame")
     SnowLayer.Parent = MainFrame
     SnowLayer.BackgroundTransparency = 1
     SnowLayer.Size = UDim2.new(1, 0, 1, 0)
-    SnowLayer.Position = UDim2.new(0, 0, 0, 0)
     SnowLayer.ZIndex = 2 
     SnowLayer.Active = false
 
+    -- Поднимаем все кнопки Rayfield наверх, чтобы снег не мешал
+    for _, obj in pairs(MainFrame:GetDescendants()) do
+        if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("ImageLabel") or obj:IsA("Frame") then
+            if obj ~= SnowLayer and obj.Parent ~= SnowLayer and obj.ZIndex < 3 then
+                obj.ZIndex = 3
+            end
+        end
+    end
+
+    -- Создаем снежинки
     local snowflakes = {}
     for i = 1, 50 do
         local snow = Instance.new("Frame")
@@ -181,6 +186,7 @@ task.spawn(function()
         })
     end
 
+    -- Анимация
     RunService.RenderStepped:Connect(function()
         if not MainFrame.Visible then return end 
         for _, drop in pairs(snowflakes) do
@@ -188,22 +194,15 @@ task.spawn(function()
             local newY = pos.Y.Scale + drop.Speed
             local newX = pos.X.Scale + drop.Drift
             
-            if newY > 1 then
-                newY = -0.1
-                newX = math.random(0, 100) / 100
-            end
-            
-            if newX < 0 or newX > 1 then
-                drop.Drift = -drop.Drift
-                newX = math.clamp(newX, 0, 1)
-            end
+            if newY > 1 then newY = -0.1; newX = math.random(0, 100) / 100 end
+            if newX < 0 or newX > 1 then drop.Drift = -drop.Drift; newX = math.clamp(newX, 0, 1) end
             
             drop.Frame.Position = UDim2.new(newX, 0, newY, 0)
         end
     end)
 end)
 
--- === 4. ЛОГИКА ESP (ЦВЕТА) ===
+-- === 4. ЛОГИКА ESP ===
 local Highlights = {}
 
 local function IsKiller(player)
@@ -214,9 +213,7 @@ end
 
 RunService.RenderStepped:Connect(function()
     if not Config.ESP_Survivors and not Config.ESP_Killer then
-        for name, hl in pairs(Highlights) do
-            if hl then hl:Destroy() end
-        end
+        for name, hl in pairs(Highlights) do if hl then hl:Destroy() end end
         Highlights = {}
         return
     end
@@ -226,11 +223,8 @@ RunService.RenderStepped:Connect(function()
             local killer = IsKiller(player)
             local targetColor = nil
             
-            if Config.ESP_Survivors and not killer then
-                targetColor = Color3.fromRGB(50, 255, 50) 
-            elseif Config.ESP_Killer and killer then
-                targetColor = Color3.fromRGB(255, 50, 50) 
-            end
+            if Config.ESP_Survivors and not killer then targetColor = Color3.fromRGB(50, 255, 50) 
+            elseif Config.ESP_Killer and killer then targetColor = Color3.fromRGB(255, 50, 50) end
 
             if targetColor then
                 if not Highlights[player.Name] or not Highlights[player.Name].Parent then
@@ -247,10 +241,7 @@ RunService.RenderStepped:Connect(function()
                     Highlights[player.Name].OutlineTransparency = Config.ESP_Outline and 0 or 1
                 end
             else
-                if Highlights[player.Name] then
-                    Highlights[player.Name]:Destroy()
-                    Highlights[player.Name] = nil
-                end
+                if Highlights[player.Name] then Highlights[player.Name]:Destroy(); Highlights[player.Name] = nil end
             end
         end
     end
