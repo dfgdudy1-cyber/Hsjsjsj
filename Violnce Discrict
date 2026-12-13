@@ -1,326 +1,104 @@
--- === TORNADO HUB | Ice Edition ===
+-- === TORNADO HUB | Rayfield Edition ===
+-- ВАЖНО: Если убийца не краснеет, поменяй название команды ниже:
+local KILLER_TEAM_NAME = "Killer" 
+
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer
-local HttpService = game:GetService("HttpService")
 
-if not LocalPlayer then return end
-
--- === НАСТРОЙКИ ПО УМОЛЧАНИЮ ===
+-- === НАСТРОЙКИ ===
 local Config = {
     ESP_Survivors = false,
     ESP_Killer = false,
-    ESP_Outline = true,
-    KillerTeamName = "Killer"
+    ESP_Outline = true
 }
 
--- Загрузка картинки (Delta ищет её в папке Workspace)
+-- === ЗАГРУЗКА КАРТИНКИ ===
 local LogoImage = ""
 pcall(function()
     LogoImage = getcustomasset("tornado.png") 
 end)
 
--- === СОЗДАНИЕ ИНТЕРФЕЙСА ===
+-- === СОЗДАНИЕ ОКНА RAYFIELD ===
+local Window = Rayfield:CreateWindow({
+    Name = "TORNADO HUB",
+    LoadingTitle = "Tornado Hub",
+    LoadingSubtitle = "by TORNADO HUB",
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "TornadoHub_Configs",
+        FileName = "Config"
+    },
+    KeySystem = false
+})
+
+-- === ВКЛАДКА ESP ===
+local ESPTab = Window:CreateTab("ESP", 4483362458)
+ESPTab:CreateSection("Настройки подсветки")
+
+local SurvivorsToggle = ESPTab:CreateToggle({
+    Name = "Выжившие (Зеленый)",
+    CurrentValue = false,
+    Flag = "ESP_Survivors",
+    Callback = function(Value)
+        Config.ESP_Survivors = Value
+    end,
+})
+
+local KillerToggle = ESPTab:CreateToggle({
+    Name = "Убийца (Красный)",
+    CurrentValue = false,
+    Flag = "ESP_Killer",
+    Callback = function(Value)
+        Config.ESP_Killer = Value
+    end,
+})
+
+local OutlineToggle = ESPTab:CreateToggle({
+    Name = "Обводка",
+    CurrentValue = true,
+    Flag = "ESP_Outline",
+    Callback = function(Value)
+        Config.ESP_Outline = Value
+    end,
+})
+
+-- === ФОНОВАЯ КАРТИНКА И СНЕГ ===
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "TornadoHubIce"
+ScreenGui.Name = "TornadoBgOverlay"
 ScreenGui.ResetOnSpawn = false
-ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui") 
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+ScreenGui.DisplayOrder = 999 
 
--- Кнопка "TORNADO HUB" (в свернутом виде)
-local OpenBtn = Instance.new("TextButton")
-OpenBtn.Parent = ScreenGui
-OpenBtn.BackgroundColor3 = Color3.fromRGB(10, 25, 45)
-OpenBtn.Position = UDim2.new(0, 15, 0, 100)
-OpenBtn.Size = UDim2.new(0, 140, 0, 40)
-OpenBtn.Font = Enum.Font.GothamBold
-OpenBtn.Text = "❄ TORNADO HUB ❄"
-OpenBtn.TextColor3 = Color3.fromRGB(150, 220, 255)
-OpenBtn.TextSize = 14
-OpenBtn.BorderSizePixel = 0
-OpenBtn.Draggable = true
-local BtnCorner = Instance.new("UICorner", OpenBtn)
-BtnCorner.CornerRadius = UDim.new(0, 8)
-
--- Главное меню
-local MainFrame = Instance.new("Frame")
-MainFrame.Parent = ScreenGui
-MainFrame.BackgroundColor3 = Color3.fromRGB(10, 20, 35)
-MainFrame.Position = UDim2.new(0.5, -175, 0.5, -125)
-MainFrame.Size = UDim2.new(0, 350, 0, 250)
-MainFrame.BorderSizePixel = 0
-MainFrame.Active = true
-MainFrame.Draggable = true
-MainFrame.Visible = false
-MainFrame.ClipsDescendants = true
-
-local MainCorner = Instance.new("UICorner", MainFrame)
-MainCorner.CornerRadius = UDim.new(0, 10)
-
--- Фоновая картинка меню
 if LogoImage ~= "" then
     local ImageBg = Instance.new("ImageLabel")
-    ImageBg.Parent = MainFrame
+    ImageBg.Parent = ScreenGui
     ImageBg.BackgroundTransparency = 1
     ImageBg.Size = UDim2.new(1, 0, 1, 0)
     ImageBg.Image = LogoImage
-    ImageBg.ImageTransparency = 0.3 -- Прозрачность фона (0.3 = 30% прозрачности)
+    ImageBg.ImageTransparency = 0.85 
     ImageBg.ScaleType = Enum.ScaleType.Crop
-    ImageBg.ZIndex = 1 -- Позади кнопок
+    ImageBg.ZIndex = 1
 end
 
--- Заголовок
-local Title = Instance.new("TextLabel")
-Title.Parent = MainFrame
-Title.BackgroundColor3 = Color3.fromRGB(0, 80, 150)
-Title.BackgroundTransparency = 0.3
-Title.Size = UDim2.new(1, 0, 0, 35)
-Title.Font = Enum.Font.GothamBold
-Title.Text = "❄ TORNADO HUB ❄"
-Title.TextColor3 = Color3.fromRGB(255, 255, 255)
-Title.TextSize = 16
-Title.ZIndex = 2
-
--- Кнопка свернуть
-local MinimizeBtn = Instance.new("TextButton")
-MinimizeBtn.Parent = Title
-MinimizeBtn.BackgroundTransparency = 1
-MinimizeBtn.Position = UDim2.new(1, -35, 0, 0)
-MinimizeBtn.Size = UDim2.new(0, 35, 0, 35)
-MinimizeBtn.Font = Enum.Font.GothamBold
-MinimizeBtn.Text = "—"
-MinimizeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-MinimizeBtn.TextSize = 20
-MinimizeBtn.ZIndex = 3
-
--- Сайдбар (Левое меню)
-local Sidebar = Instance.new("Frame")
-Sidebar.Parent = MainFrame
-Sidebar.BackgroundColor3 = Color3.fromRGB(15, 30, 50)
-Sidebar.BackgroundTransparency = 0.2
-Sidebar.Position = UDim2.new(0, 0, 0, 35)
-Sidebar.Size = UDim2.new(0, 100, 1, -35)
-Sidebar.BorderSizePixel = 0
-Sidebar.ZIndex = 2
-
--- Контентная часть
-local Content = Instance.new("Frame")
-Content.Parent = MainFrame
-Content.BackgroundTransparency = 1
-Content.Position = UDim2.new(0, 100, 0, 35)
-Content.Size = UDim2.new(1, -100, 1, -35)
-Content.ZIndex = 2
-
--- === ВКЛАДКИ (PAGES) ===
-local PageESP = Instance.new("Frame")
-PageESP.Parent = Content
-PageESP.Size = UDim2.new(1, 0, 1, 0)
-PageESP.BackgroundTransparency = 1
-PageESP.Visible = true
-PageESP.ZIndex = 2
-
-local PageConfigs = Instance.new("Frame")
-PageConfigs.Parent = Content
-PageConfigs.Size = UDim2.new(1, 0, 1, 0)
-PageConfigs.BackgroundTransparency = 1
-PageConfigs.Visible = false
-PageConfigs.ZIndex = 2
-
--- Кнопки в Сайдбаре
-local function CreateTabButton(text, yPos, page)
-    local btn = Instance.new("TextButton")
-    btn.Parent = Sidebar
-    btn.BackgroundColor3 = Color3.fromRGB(30, 60, 90)
-    btn.Position = UDim2.new(0, 5, 0, yPos)
-    btn.Size = UDim2.new(0, 90, 0, 35)
-    btn.Font = Enum.Font.GothamBold
-    btn.Text = text
-    btn.TextColor3 = Color3.fromRGB(200, 230, 255)
-    btn.TextSize = 12
-    btn.ZIndex = 3
-    
-    local c = Instance.new("UICorner", btn)
-    c.CornerRadius = UDim.new(0, 6)
-    
-    btn.MouseButton1Click:Connect(function()
-        PageESP.Visible = false
-        PageConfigs.Visible = false
-        page.Visible = true
-    end)
-    return btn
-end
-
-CreateTabButton("ESP", 10, PageESP)
-CreateTabButton("Конфиги", 55, PageConfigs)
-
--- === НАПОЛНЕНИЕ ВКЛАДКИ ESP ===
-local BtnSurvivors = Instance.new("TextButton")
-BtnSurvivors.Parent = PageESP
-BtnSurvivors.BackgroundColor3 = Color3.fromRGB(20, 40, 60)
-BtnSurvivors.Position = UDim2.new(0.05, 0, 0.1, 0)
-BtnSurvivors.Size = UDim2.new(0.9, 0, 0, 40)
-BtnSurvivors.Font = Enum.Font.GothamBold
-BtnSurvivors.Text = "Выжившие: OFF"
-BtnSurvivors.TextColor3 = Color3.fromRGB(255, 100, 100)
-BtnSurvivors.TextSize = 14
-BtnSurvivors.ZIndex = 3
-local SCorner = Instance.new("UICorner", BtnSurvivors)
-SCorner.CornerRadius = UDim.new(0, 6)
-
-local BtnKiller = Instance.new("TextButton")
-BtnKiller.Parent = PageESP
-BtnKiller.BackgroundColor3 = Color3.fromRGB(20, 40, 60)
-BtnKiller.Position = UDim2.new(0.05, 0, 0.35, 0)
-BtnKiller.Size = UDim2.new(0.9, 0, 0, 40)
-BtnKiller.Font = Enum.Font.GothamBold
-BtnKiller.Text = "Убийца: OFF"
-BtnKiller.TextColor3 = Color3.fromRGB(255, 100, 100)
-BtnKiller.TextSize = 14
-BtnKiller.ZIndex = 3
-local KCorner = Instance.new("UICorner", BtnKiller)
-KCorner.CornerRadius = UDim.new(0, 6)
-
-local BtnOutline = Instance.new("TextButton")
-BtnOutline.Parent = PageESP
-BtnOutline.BackgroundColor3 = Color3.fromRGB(20, 40, 60)
-BtnOutline.Position = UDim2.new(0.05, 0, 0.6, 0)
-BtnOutline.Size = UDim2.new(0.9, 0, 0, 40)
-BtnOutline.Font = Enum.Font.GothamBold
-BtnOutline.Text = "Обводка: ON"
-BtnOutline.TextColor3 = Color3.fromRGB(100, 255, 100)
-BtnOutline.TextSize = 14
-BtnOutline.ZIndex = 3
-local OCorner = Instance.new("UICorner", BtnOutline)
-OCorner.CornerRadius = UDim.new(0, 6)
-
--- === НАПОЛНЕНИЕ ВКЛАДКИ КОНФИГИ ===
-local configNameBox = Instance.new("TextBox")
-configNameBox.Parent = PageConfigs
-configNameBox.BackgroundColor3 = Color3.fromRGB(20, 40, 60)
-configNameBox.Position = UDim2.new(0.05, 0, 0.05, 0)
-configNameBox.Size = UDim2.new(0.9, 0, 0, 35)
-configNameBox.Font = Enum.Font.Gotham
-configNameBox.PlaceholderText = "Имя конфига..."
-configNameBox.Text = ""
-configNameBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-configNameBox.ZIndex = 3
-
-local saveBtn = Instance.new("TextButton")
-saveBtn.Parent = PageConfigs
-saveBtn.BackgroundColor3 = Color3.fromRGB(0, 120, 80)
-saveBtn.Position = UDim2.new(0.05, 0, 0.25, 0)
-saveBtn.Size = UDim2.new(0.43, 0, 0, 35)
-saveBtn.Font = Enum.Font.GothamBold
-saveBtn.Text = "Сохранить"
-saveBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-saveBtn.ZIndex = 3
-
-local loadBtn = Instance.new("TextButton")
-loadBtn.Parent = PageConfigs
-loadBtn.BackgroundColor3 = Color3.fromRGB(150, 100, 0)
-loadBtn.Position = UDim2.new(0.52, 0, 0.25, 0)
-loadBtn.Size = UDim2.new(0.43, 0, 0, 35)
-loadBtn.Font = Enum.Font.GothamBold
-loadBtn.Text = "Загрузить"
-loadBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-loadBtn.ZIndex = 3
-
-local configList = Instance.new("ScrollingFrame")
-configList.Parent = PageConfigs
-configList.BackgroundTransparency = 1
-configList.Position = UDim2.new(0.05, 0, 0.45, 0)
-configList.Size = UDim2.new(0.9, 0, 0.5, 0)
-configList.CanvasSize = UDim2.new(0, 0, 0, 0)
-configList.ScrollBarThickness = 2
-configList.ZIndex = 3
-
-local UIListLayout = Instance.new("UIListLayout", configList)
-UIListLayout.Padding = UDim.new(0, 5)
-
--- === ЛОГИКА КОНФИГОВ ===
-local function GetConfigs()
-    local t = {}
-    local success, files = pcall(function() return listfiles("TornadoHub_Configs") end)
-    if success and files then
-        for _, file in ipairs(files) do
-            if string.find(file, "%.json$") then
-                local name = file:gsub("TornadoHub_Configs/", ""):gsub("%.json", "")
-                table.insert(t, name)
-            end
-        end
-    end
-    return t
-end
-
-local function RefreshConfigList()
-    for _, child in ipairs(configList:GetChildren()) do
-        if child:IsA("TextButton") then child:Destroy() end
-    end
-    local configs = GetConfigs()
-    for _, name in ipairs(configs) do
-        local b = Instance.new("TextButton")
-        b.Parent = configList
-        b.BackgroundColor3 = Color3.fromRGB(30, 60, 90)
-        b.Size = UDim2.new(1, -5, 0, 30)
-        b.Font = Enum.Font.Gotham
-        b.Text = name
-        b.TextColor3 = Color3.fromRGB(255, 255, 255)
-        b.ZIndex = 4
-        
-        b.MouseButton1Click:Connect(function()
-            configNameBox.Text = name
-        end)
-        configList.CanvasSize = UDim2.new(0, 0, 0, #configs * 35)
-    end
-end
-
-saveBtn.MouseButton1Click:Connect(function()
-    local name = configNameBox.Text
-    if name == "" then return end
-    pcall(function()
-        if not isfolder("TornadoHub_Configs") then makefolder("TornadoHub_Configs") end
-        writefile("TornadoHub_Configs/" .. name .. ".json", HttpService:JSONEncode(Config))
-        RefreshConfigList()
-    end)
-end)
-
-loadBtn.MouseButton1Click:Connect(function()
-    local name = configNameBox.Text
-    if name == "" then return end
-    pcall(function()
-        local data = readfile("TornadoHub_Configs/" .. name .. ".json")
-        local loaded = HttpService:JSONDecode(data)
-        for k, v in pairs(loaded) do Config[k] = v end
-        
-        BtnSurvivors.Text = Config.ESP_Survivors and "Выжившие: ON" or "Выжившие: OFF"
-        BtnSurvivors.TextColor3 = Config.ESP_Survivors and Color3.fromRGB(100, 255, 100) or Color3.fromRGB(255, 100, 100)
-        
-        BtnKiller.Text = Config.ESP_Killer and "Убийца: ON" or "Убийца: OFF"
-        BtnKiller.TextColor3 = Config.ESP_Killer and Color3.fromRGB(100, 255, 100) or Color3.fromRGB(255, 100, 100)
-        
-        BtnOutline.Text = Config.ESP_Outline and "Обводка: ON" or "Обводка: OFF"
-        BtnOutline.TextColor3 = Config.ESP_Outline and Color3.fromRGB(100, 255, 100) or Color3.fromRGB(255, 100, 100)
-    end)
-end)
-
-RefreshConfigList()
-
--- === СЛОЙ ДЛЯ СНЕГА ===
 local SnowLayer = Instance.new("Frame")
-SnowLayer.Parent = MainFrame
+SnowLayer.Parent = ScreenGui
 SnowLayer.BackgroundTransparency = 1
 SnowLayer.Size = UDim2.new(1, 0, 1, 0)
-SnowLayer.ZIndex = 5
-SnowLayer.Active = false 
+SnowLayer.ZIndex = 2
+SnowLayer.Active = false
 
 local snowflakes = {}
-for i = 1, 60 do
+for i = 1, 80 do
     local snow = Instance.new("Frame")
     snow.Parent = SnowLayer
     snow.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     snow.BackgroundTransparency = math.random(30, 80) / 100
-    snow.Size = UDim2.new(0, math.random(2, 4), 0, math.random(2, 4))
+    snow.Size = UDim2.new(0, math.random(2, 5), 0, math.random(2, 5))
     snow.BorderSizePixel = 0
-    snow.ZIndex = 5
+    snow.ZIndex = 2
     
     local snowCorner = Instance.new("UICorner", snow)
     snowCorner.CornerRadius = UDim.new(1, 0)
@@ -335,7 +113,6 @@ for i = 1, 60 do
 end
 
 RunService.RenderStepped:Connect(function()
-    if not MainFrame.Visible then return end
     for _, drop in pairs(snowflakes) do
         local pos = drop.Frame.Position
         local newY = pos.Y.Scale + drop.Speed
@@ -355,39 +132,18 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- === ЛОГИКА ИНТЕРФЕЙСА ===
-OpenBtn.MouseButton1Click:Connect(function() 
-    MainFrame.Visible = not MainFrame.Visible 
-end)
-
-MinimizeBtn.MouseButton1Click:Connect(function()
-    MainFrame.Visible = false
-end)
-
-BtnSurvivors.MouseButton1Click:Connect(function()
-    Config.ESP_Survivors = not Config.ESP_Survivors
-    BtnSurvivors.Text = Config.ESP_Survivors and "Выжившие: ON" or "Выжившие: OFF"
-    BtnSurvivors.TextColor3 = Config.ESP_Survivors and Color3.fromRGB(100, 255, 100) or Color3.fromRGB(255, 100, 100)
-end)
-
-BtnKiller.MouseButton1Click:Connect(function()
-    Config.ESP_Killer = not Config.ESP_Killer
-    BtnKiller.Text = Config.ESP_Killer and "Убийца: ON" or "Убийца: OFF"
-    BtnKiller.TextColor3 = Config.ESP_Killer and Color3.fromRGB(100, 255, 100) or Color3.fromRGB(255, 100, 100)
-end)
-
-BtnOutline.MouseButton1Click:Connect(function()
-    Config.ESP_Outline = not Config.ESP_Outline
-    BtnOutline.Text = Config.ESP_Outline and "Обводка: ON" or "Обводка: OFF"
-    BtnOutline.TextColor3 = Config.ESP_Outline and Color3.fromRGB(100, 255, 100) or Color3.fromRGB(255, 100, 100)
-end)
-
--- === ЛОГИКА ESP ===
+-- === ЛОГИКА ESP (ЦВЕТА) ===
 local Highlights = {}
 
 local function IsKiller(player)
-    if player.Team and string.find(string.lower(player.Team.Name), string.lower(Config.KillerTeamName)) then return true end
-    if player.Character and player.Character:FindFirstChildOfClass("Tool") then return true end
+    -- Проверка по названию команды (из настроек в начале)
+    if player.Team and string.find(string.lower(player.Team.Name), string.lower(KILLER_TEAM_NAME)) then 
+        return true 
+    end
+    -- Запасная проверка: если в руках есть оружие (Tool)
+    if player.Character and player.Character:FindFirstChildOfClass("Tool") then 
+        return true 
+    end
     return false
 end
 
@@ -405,10 +161,13 @@ RunService.RenderStepped:Connect(function()
             local killer = IsKiller(player)
             local targetColor = nil
             
+            -- Если включен ESP выживших и это НЕ убийца -> ЗЕЛЕНЫЙ
             if Config.ESP_Survivors and not killer then
-                targetColor = Color3.fromRGB(50, 255, 50)
+                targetColor = Color3.fromRGB(50, 255, 50) 
+                
+            -- Если включен ESP убийцы и это убийца -> КРАСНЫЙ
             elseif Config.ESP_Killer and killer then
-                targetColor = Color3.fromRGB(255, 50, 50)
+                targetColor = Color3.fromRGB(255, 50, 50) 
             end
 
             if targetColor then
@@ -422,6 +181,7 @@ RunService.RenderStepped:Connect(function()
                     Highlights[player.Name] = hl
                 end
                 if Highlights[player.Name] then
+                    Highlights[player.Name].FillColor = targetColor -- Принудительно обновляем цвет
                     Highlights[player.Name].OutlineTransparency = Config.ESP_Outline and 0 or 1
                 end
             else
@@ -442,4 +202,9 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
-print("Tornado Hub (Ice Edition) успешно загружен!")
+Rayfield:Notify({
+   Title = "Tornado Hub",
+   Content = "Скрипт успешно загружен!",
+   Duration = 5,
+   Image = 4483362458,
+})
