@@ -1,4 +1,4 @@
--- === TORNADO HUB | Ultimate Edition (100% Fix) ===
+-- === TORNADO HUB | Fluent UI Edition (100% White-Label) ===
 local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -7,7 +7,7 @@ local CoreGui = game:GetService("CoreGui")
 
 local KILLER_TEAM_NAME = "Killer"
 
--- === 1. ЗАСТАВКА ===
+-- 1. Красивая заставка
 local function ShowSplash()
     local splashGui = Instance.new("ScreenGui")
     splashGui.Name = "TornadoSplash"
@@ -40,8 +40,8 @@ local function ShowSplash()
 end
 task.spawn(ShowSplash)
 
--- === 2. СОЗДАНИЕ ОКНА RAYFIELD ===
-local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+-- 2. Загрузка Fluent UI
+local Fluent = loadstring(game:HttpGet("https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua"))()
 
 local Config = {
     ESP_Survivors = false,
@@ -49,115 +49,97 @@ local Config = {
     ESP_Outline = true
 }
 
-local Window = Rayfield:CreateWindow({
-    Name = "TORNADO HUB",
-    LoadingTitle = "Tornado Hub",
-    LoadingSubtitle = "by TORNADO HUB",
-    ConfigurationSaving = {
-        Enabled = true,
-        FolderName = "TornadoHub_Configs",
-        FileName = "Config"
-    },
-    KeySystem = false
+-- 3. Создание окна
+local Window = Fluent:CreateWindow({
+    Title = "TORNADO HUB",
+    SubTitle = "by Tornado Hub",
+    TabWidth = 160,
+    Size = UDim2.fromOffset(500, 320),
+    Acrylic = false,
+    Theme = "Darker",
+    MinimizeKey = Enum.KeyCode.RightShift
 })
 
-local ESPTab = Window:CreateTab("ESP", 4483362458)
-ESPTab:CreateSection("Настройки подсветки")
+-- 4. Вкладка с ESP
+local Tabs = {
+    ESP = Window:AddTab({ Title = "ESP", Icon = "eye" })
+}
 
-ESPTab:CreateToggle({
-    Name = "Выжившие (Зеленый)",
-    CurrentValue = false,
-    Flag = "ESP_Survivors",
-    Callback = function(Value) Config.ESP_Survivors = Value end,
+local Options = Fluent.Options
+
+Tabs.ESP:AddToggle("SurvivorsToggle", {
+    Title = "Выжившие (Зеленый)",
+    Default = false,
+    Callback = function(Value) Config.ESP_Survivors = Value end
 })
 
-ESPTab:CreateToggle({
-    Name = "Убийца (Красный)",
-    CurrentValue = false,
-    Flag = "ESP_Killer",
-    Callback = function(Value) Config.ESP_Killer = Value end,
+Tabs.ESP:AddToggle("KillerToggle", {
+    Title = "Убийца (Красный)",
+    Default = false,
+    Callback = function(Value) Config.ESP_Killer = Value end
 })
 
-ESPTab:CreateToggle({
-    Name = "Обводка",
-    CurrentValue = true,
-    Flag = "ESP_Outline",
-    Callback = function(Value) Config.ESP_Outline = Value end,
+Tabs.ESP:AddToggle("OutlineToggle", {
+    Title = "Обводка",
+    Default = true,
+    Callback = function(Value) Config.ESP_Outline = Value end
 })
 
--- === 3. МАСКИРОВКА И ФОН ===
+-- === 5. АВТО-ЗАМЕНА ВСЕХ НАДПИСЕЙ И ИНТЕГРАЦИЯ ФОНА ===
 task.spawn(function()
-    -- Ждем, пока Rayfield создаст интерфейс
-    local RayfieldGui = CoreGui:WaitForChild("Rayfield", 15)
-    if not RayfieldGui then return end
-    
-    local MainFrame = RayfieldGui:WaitForChild("Main", 5)
-    if not MainFrame then return end
+    task.wait(1) -- Ждем инициализации
+    local WindowFrame = Fluent.WindowFrame
+    if not WindowFrame then return end
 
-    -- Меняем названия абсолютно всех элементов с "Rayfield" на "Tornado Hub" каждые 0.5 сек
-    task.spawn(function()
-        while task.wait(0.5) do
-            for _, gui in pairs({CoreGui, LocalPlayer:WaitForChild("PlayerGui")}) do
-                for _, obj in pairs(gui:GetDescendants()) do
-                    pcall(function()
-                        if (obj:IsA("TextLabel") or obj:IsA("TextButton")) and string.find(obj.Text, "Rayfield") then
-                            obj.Text = string.gsub(obj.Text, "Rayfield", "Tornado Hub")
-                        end
-                    end)
+    -- АВТО-ЗАМЕНА ТЕКСТА: Убираем все упоминания Fluent/Dawid
+    local function ReplaceText()
+        for _, obj in pairs(WindowFrame:GetDescendants()) do
+            pcall(function()
+                if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+                    if string.find(obj.Text, "Fluent") then
+                        obj.Text = string.gsub(obj.Text, "Fluent", "Tornado Hub")
+                    elseif string.find(obj.Text, "dawid") then
+                        obj.Text = string.gsub(obj.Text, "dawid", "Tornado")
+                    end
                 end
-            end
+            end)
         end
-    end)
-
-    -- Делаем стандартный фон Rayfield прозрачным, чтобы была видна картинка
-    local RayfieldBg = MainFrame:FindFirstChild("Background")
-    if RayfieldBg and RayfieldBg:IsA("Frame") then
-        RayfieldBg.BackgroundTransparency = 1
-    else
-        MainFrame.BackgroundTransparency = 1
     end
+    
+    ReplaceText()
+    -- Следим за новыми элементами (например, уведомлениями) и тоже меняем текст
+    WindowFrame.DescendantAdded:Connect(function() task.wait(0.1); ReplaceText() end)
 
-    -- Загружаем картинку
+    -- Загружаем твою картинку
     local LogoImage = ""
     pcall(function() LogoImage = getcustomasset("tornado.png") end)
 
-    -- Вставляем картинку на фон самого окна
     if LogoImage ~= "" then
         local ImageBg = Instance.new("ImageLabel")
-        ImageBg.Parent = MainFrame
+        ImageBg.Parent = WindowFrame
         ImageBg.BackgroundTransparency = 1
         ImageBg.Size = UDim2.new(1, 0, 1, 0)
         ImageBg.Image = LogoImage
-        ImageBg.ImageTransparency = 0.3 -- Делаем картинку хорошо видимой
+        ImageBg.ImageTransparency = 0.75 
         ImageBg.ScaleType = Enum.ScaleType.Crop
-        ImageBg.ZIndex = 1 -- Самый нижний слой
+        ImageBg.ZIndex = 1
     end
 
-    -- Вставляем слой для снега
+    -- Слой со снежинками
     local SnowLayer = Instance.new("Frame")
-    SnowLayer.Parent = MainFrame
+    SnowLayer.Parent = WindowFrame
     SnowLayer.BackgroundTransparency = 1
     SnowLayer.Size = UDim2.new(1, 0, 1, 0)
-    SnowLayer.ZIndex = 2 
+    SnowLayer.ZIndex = 2
     SnowLayer.Active = false
 
-    -- Поднимаем ВСЕ кнопки и текст Rayfield наверх, чтобы снег не мешал
-    for _, obj in pairs(MainFrame:GetDescendants()) do
-        if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("Frame") or obj:IsA("ScrollingFrame") then
-            if obj ~= SnowLayer and not obj:IsDescendantOf(SnowLayer) and obj.ZIndex < 3 then
-                obj.ZIndex = 3
-            end
-        end
-    end
-
-    -- Создаем снежинки
     local snowflakes = {}
-    for i = 1, 60 do
+    for i = 1, 45 do
         local snow = Instance.new("Frame")
         snow.Parent = SnowLayer
         snow.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        snow.BackgroundTransparency = math.random(30, 80) / 100
-        snow.Size = UDim2.new(0, math.random(3, 5), 0, math.random(3, 5))
+        snow.BackgroundTransparency = math.random(40, 80) / 100
+        snow.Size = UDim2.new(0, math.random(2, 4), 0, math.random(2, 4))
         snow.BorderSizePixel = 0
         snow.ZIndex = 2
         
@@ -168,14 +150,22 @@ task.spawn(function()
         
         table.insert(snowflakes, {
             Frame = snow,
-            Speed = math.random(1, 3) / 300,
+            Speed = math.random(1, 3) / 350,
             Drift = math.random(-10, 10) / 1000
         })
     end
 
-    -- Анимация
+    -- Поднимаем элементы интерфейса поверх снега
+    for _, obj in pairs(WindowFrame:GetDescendants()) do
+        if (obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("Frame") or obj:IsA("ScrollingFrame") or obj:IsA("ImageButton")) 
+        and obj ~= SnowLayer and not obj:IsDescendantOf(SnowLayer) and obj.ZIndex < 3 then
+            obj.ZIndex = 3
+        end
+    end
+
+    -- Анимация снега
     RunService.RenderStepped:Connect(function()
-        if not MainFrame.Visible then return end 
+        if not WindowFrame.Visible then return end 
         for _, drop in pairs(snowflakes) do
             local pos = drop.Frame.Position
             local newY = pos.Y.Scale + drop.Speed
@@ -189,7 +179,7 @@ task.spawn(function()
     end)
 end)
 
--- === 4. ЛОГИКА ESP ===
+-- 6. Логика ESP
 local Highlights = {}
 
 local function IsKiller(player)
@@ -233,3 +223,9 @@ RunService.RenderStepped:Connect(function()
         end
     end
 end)
+
+Fluent:Notify({
+    Title = "TORNADO HUB",
+    Content = "Скрипт успешно загружен!",
+    Duration = 5
+})
